@@ -51,6 +51,19 @@ async function persist(patch) {
     method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() })
   });
 }
+async function setJsonEntry(field, key, value) {
+  const result = await dbRequest('rpc/vibez_x_set_cache_entry', {
+    method: 'POST', body: JSON.stringify({ p_field: field, p_key: key, p_value: value })
+  });
+  if (result !== true) throw new Error('Could not persist verifier cache entry');
+  const s = await state();
+  s[field] = { ...(s[field] || {}), [key]: value };
+}
+async function consumeIpLimit(ipHash, now) {
+  return dbRequest('rpc/vibez_x_consume_ip', {
+    method: 'POST', body: JSON.stringify({ p_ip_hash: ipHash, p_now_ms: now })
+  });
+}
 async function charge(amount) {
   const result = await dbRequest('rpc/vibez_x_charge', { method: 'POST', body: JSON.stringify({ p_usd: amount }) });
   if (result !== true) throw new BudgetError('budget');
@@ -124,8 +137,8 @@ async function crawl(name) {
     if (spec.incremental && fresh === 0) break;
     if (pages >= CFG.maxPages[name]) { complete = false; break; }
   }
-  const lists = { ...s.lists, [name]: { ids: Array.from(ids), at: Date.now(), complete } };
-  await persist({ lists });
+  const listValue = { ids: Array.from(ids), at: Date.now(), complete };
+  await setJsonEntry('lists', name, listValue);
 }
 async function refresh(name) {
   if (!memory.inflight[name]) memory.inflight[name] = crawl(name).finally(() => { delete memory.inflight[name]; });
@@ -151,8 +164,7 @@ async function lookupComment(id) {
     const isReply = (t.referenced_tweets || []).some((r) => r.type === 'replied_to' && r.id === CFG.postId);
     const ok = !!(isReply && t.conversation_id === CFG.postId && t.id !== CFG.postId && t.author_id !== (await state()).account_id);
     const result = { ok, authorId: t.author_id, at: Date.now(), reason: ok ? '' : 'That post is not a direct reply to our launch post.' };
-    const comments = { ...(await state()).comments, [id]: result };
-    await persist({ comments });
+    await setJsonEntry('comments', id, result);
     return result;
   })();
   memory.comments[id] = pending;
@@ -179,8 +191,7 @@ async function verifyTask(task, commentLink) {
       return { verified: false, retryAfter: result.retryAfter, message: 'X has not shown this action yet. Please try again shortly.' };
     }
   }
-  const done = { ...(await state()).done, [key]: true };
-  await persist({ done });
+  await setJsonEntry('done', key, true);
   return { verified: true };
 }
 function safeParse(body) { try { return typeof body === 'string' ? JSON.parse(body) : body || {}; } catch { return {}; } }
@@ -195,10 +206,9 @@ module.exports = async function handler(req, res) {
   try {
     const ipSecret = process.env.RATE_LIMIT_SECRET || config().key;
     const ip = require('crypto').createHmac('sha256', ipSecret).update(rawIp).digest('hex');
-    const s = await state(), now = Date.now(), hits = (s.ip_hits && s.ip_hits[ip] || []).filter((t) => now - t < 3600000);
-    if (hits.length >= CFG.ipLimit) return res.status(429).json({ verified: false, message: 'Too many attempts. Please try again later.' });
-    const ipHits = { ...(s.ip_hits || {}), [ip]: [...hits, now] };
-    await persist({ ip_hits: ipHits });
+    const now = Date.now();
+    const allowed = await consumeIpLimit(ip, now);
+    if (allowed !== true) return res.status(429).json({ verified: false, message: 'Too many attempts. Please try again later.' });
     return res.status(200).json(await verifyTask(String(body.task || ''), String(body.comment || '')));
   } catch (error) {
     if (error instanceof BudgetError) return res.status(200).json({ verified: false, message: 'Verification is paused for now. Please try again later.' });
