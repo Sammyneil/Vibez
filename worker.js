@@ -1,8 +1,8 @@
 const API_PREFIX = "/api/";
 
 function rewriteCookie(cookie) {
-  // The browser must store the upstream session on the public Worker hostname.
-  return cookie.replace(/;\\s*Domain=[^;]*/ig, "");
+  // Scope upstream session cookies to the public Worker hostname.
+  return cookie.replace(/;\s*Domain=[^;]*/ig, "");
 }
 
 export default {
@@ -10,9 +10,7 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname.startsWith(API_PREFIX)) {
-      if (!env.API_ORIGIN) {
-        return new Response("API origin is not configured", { status: 502 });
-      }
+      if (!env.API_ORIGIN) return new Response("API origin is not configured", { status: 502 });
 
       let origin;
       try {
@@ -20,15 +18,17 @@ export default {
       } catch {
         return new Response("Invalid API origin configuration", { status: 500 });
       }
-      if (origin.protocol !== "https:" || !origin.hostname.endsWith(".vercel.app")) {
-        return new Response("API origin must be an approved HTTPS Vercel host", { status: 500 });
+      if (origin.protocol !== "https:" || !/^[a-z0-9-]+\.vercel\.app$/i.test(origin.hostname)) {
+        return new Response("API origin must be an approved HTTPS Vercel deployment host", { status: 500 });
       }
 
       const upstreamUrl = new URL(url.pathname + url.search, origin);
       const headers = new Headers(request.headers);
+      headers.delete("Host");
       headers.set("X-Forwarded-Host", url.host);
       headers.set("X-Forwarded-Proto", "https");
-      headers.set("X-Forwarded-For", request.headers.get("CF-Connecting-IP") || "");
+      const clientIp = request.headers.get("CF-Connecting-IP");
+      if (clientIp) headers.set("X-Forwarded-For", clientIp);
 
       const upstreamRequest = new Request(upstreamUrl, {
         method: request.method,
@@ -36,7 +36,6 @@ export default {
         body: ["GET", "HEAD"].includes(request.method) ? undefined : request.body,
         redirect: "manual"
       });
-
       const upstream = await fetch(upstreamRequest);
       const responseHeaders = new Headers(upstream.headers);
 
@@ -50,12 +49,10 @@ export default {
             responseHeaders.set("Location", redirectUrl.toString());
           }
         } catch {
-          // Leave non-URL Location values unchanged.
+          // Leave relative or non-URL Location values unchanged.
         }
       }
 
-      // Preserve separate Set-Cookie headers and remove only the upstream Domain
-      // attribute, so HttpOnly/Secure/SameSite/Path/expiry remain intact.
       const cookies = typeof upstream.headers.getSetCookie === "function"
         ? upstream.headers.getSetCookie()
         : (upstream.headers.get("Set-Cookie") ? [upstream.headers.get("Set-Cookie")] : []);
