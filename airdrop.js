@@ -9,11 +9,14 @@
   var X_ACCOUNT = 'Vibez_coin';
   var POST_ID = '2125564862365364671';
   var POST_URL = 'https://x.com/' + X_ACCOUNT + '/status/' + POST_ID;
+  var X_LIKE_URL = 'https://x.com/intent/like?tweet_id=' + POST_ID;
+  var X_RETWEET_URL = 'https://x.com/intent/retweet?tweet_id=' + POST_ID;
+  var X_REPLY_URL = 'https://x.com/intent/tweet?in_reply_to=' + POST_ID;
   var TASKS = [
     { id: 'x', type: 'xapi', apiTask: 'x', icon: 'fa-brands fa-x-twitter', title: 'Follow us on X', desc: 'Connect your X account. Vibez checks your follow through the X API.', links: [{ label: 'Open @' + X_ACCOUNT, url: 'https://x.com/' + X_ACCOUNT, icon: 'fa-brands fa-x-twitter' }] },
-    { id: 'like', type: 'xapi', apiTask: 'like', icon: 'fa-solid fa-heart', title: 'Like the launch post', desc: 'Like the official Vibez launch post. We verify the like through the X API.', links: [{ label: 'Open launch post', url: POST_URL, icon: 'fa-brands fa-x-twitter' }] },
-    { id: 'repost', type: 'xapi', apiTask: 'repost', icon: 'fa-solid fa-retweet', title: 'Repost the launch post', desc: 'Repost the official Vibez launch post. We verify the repost through the X API.', links: [{ label: 'Open launch post', url: POST_URL, icon: 'fa-solid fa-retweet' }] },
-    { id: 'comment', type: 'xlink', icon: 'fa-solid fa-comment', title: 'Comment', desc: 'Comment on our launch post, then paste the link to your comment.', postUrl: POST_URL, placeholder: 'https://x.com/yourname/status/…' },
+    { id: 'like', type: 'xapi', apiTask: 'like', icon: 'fa-solid fa-heart', title: 'Like the launch post', desc: 'Like the official Vibez launch post. We verify the like through the X API.', links: [{ label: 'Like', url: X_LIKE_URL, icon: 'fa-solid fa-heart' }] },
+    { id: 'repost', type: 'xapi', apiTask: 'repost', icon: 'fa-solid fa-retweet', title: 'Repost the launch post', desc: 'Repost the official Vibez launch post. We verify the repost through the X API.', links: [{ label: 'Retweet', url: X_RETWEET_URL, icon: 'fa-solid fa-retweet' }] },
+    { id: 'comment', type: 'xlink', icon: 'fa-solid fa-comment', title: 'Comment', desc: 'Comment on our launch post, then paste the link to your comment.', postUrl: X_REPLY_URL, placeholder: 'https://x.com/yourname/status/…' },
     { id: 'tg', type: 'telegram', icon: 'fa-brands fa-telegram', title: 'Join our Telegram', desc: 'Join the community channel. Membership is checked securely.', links: [{ label: 'Open Telegram', url: 'https://t.me/vibecoinonsoll', icon: 'fa-brands fa-telegram' }] },
     { id: 'email', type: 'email', icon: 'fa-solid fa-envelope', title: 'Drop your email', desc: 'Used for airdrop updates and announcements.', placeholder: 'you@example.com' },
     { id: 'wallet', type: 'address', icon: 'fa-solid fa-wallet', title: 'Submit your Solana address', desc: 'The public wallet address that will receive your share.', placeholder: 'Your Solana wallet address' }
@@ -28,6 +31,14 @@
   var telegramAuth = null;
   var xConnected = false;
   var xUsername = '';
+  var xUserId = '';
+  var disconnecting = false;
+  var xAutoCheckInFlight = false;
+  var xLastAutoCheckAt = 0;
+  var xLastReturnCheckAt = 0;
+  var X_AUTO_CHECK_INTERVAL_MS = 15 * 60 * 1000;
+  // Avoid repeated X API checks when a participant rapidly switches tabs.
+  var X_RETURN_CHECK_COOLDOWN_MS = 60 * 1000;
 
   function load() {
     var saved = {};
@@ -120,7 +131,7 @@
   function isDone(task) {
     var entry = state[task.id] || {};
     if (task.type === 'xapi') return !!entry.verified;
-    if (task.type === 'link' || task.type === 'telegram') return !!entry.verified;
+    if (task.type === 'xlink' || task.type === 'link' || task.type === 'telegram') return !!entry.verified;
     return !!entry.saved && validate(task, entry.value).ok;
   }
   function allOpened(task, entry) {
@@ -130,27 +141,34 @@
   function taskHTML(task, index) {
     var entry = state[task.id] || {};
     var done = isDone(task);
-    var label = task.type === 'xapi' ? 'API-verified' : (task.type === 'link' || task.type === 'telegram' ? 'Completed' : 'Saved');
+    var label = task.type === 'xapi' || task.type === 'xlink' || task.type === 'link' || task.type === 'telegram' ? 'Verified' : 'Saved';
     var html = '<div class="tk-task' + (done ? ' done' : '') + '" data-id="' + task.id + '"><div class="tk-head"><div class="tk-icon"><i class="' + task.icon + '"></i></div><div class="tk-info"><div class="tk-title"><span class="tk-num">' + (index + 1) + '</span>' + task.title + '</div><p class="tk-desc">' + task.desc + '</p></div><span class="tk-pill' + (done ? ' ok' : '') + '">' + (done ? '<i class="fa-solid fa-check"></i> ' + label : 'Pending') + '</span></div>';
     if (task.type === 'xapi') {
-      if (done) html += '<div class="tk-actions"><button class="tk-btn success" type="button" disabled><i class="fa-solid fa-circle-check"></i> Verified by X API' + (xUsername ? ' · @' + xUsername : '') + '</button></div>';
+      if (done) html += '<div class="tk-actions"><button class="tk-btn success" type="button" disabled><i class="fa-solid fa-circle-check"></i> Verified</button></div>';
       else {
         html += '<div class="tk-actions"><a class="tk-btn primary" href="' + task.links[0].url + '" target="_blank" rel="noopener noreferrer"><i class="' + task.links[0].icon + '"></i> ' + task.links[0].label + '</a>';
         if (!xConnected) html += '<button class="tk-btn" type="button" data-action="connect-x"><i class="fa-brands fa-x-twitter"></i> Connect X account</button>';
-        else html += '<button class="tk-btn" type="button" data-action="verify-x"><i class="fa-solid fa-shield-halved"></i> Verify with X API</button>';
+        else html += '<button class="tk-btn" type="button" data-action="verify-x"><i class="fa-solid fa-shield-halved"></i> Verify</button>';
         html += '</div>';
       }
     } else if (task.type === 'link' || task.type === 'telegram') {
-      if (done) html += '<div class="tk-actions"><button class="tk-btn success" type="button" disabled><i class="fa-solid fa-circle-check"></i> Completed</button></div>';
+      if (done) html += '<div class="tk-actions"><button class="tk-btn success" type="button" disabled><i class="fa-solid fa-circle-check"></i> Verified</button></div>';
       else {
         var opened = entry.opened || {};
         html += '<div class="tk-actions">' + task.links.map(function (link, i) { return '<a class="tk-btn ' + (opened[i] ? 'success' : 'primary') + '" data-action="open" data-i="' + i + '" href="' + link.url + '" target="_blank" rel="noopener noreferrer"><i class="' + (opened[i] ? 'fa-solid fa-check' : link.icon) + '"></i> ' + link.label + '</a>'; }).join('');
-        html += '<button class="tk-btn" type="button" data-action="verify"' + (allOpened(task, entry) ? '' : ' disabled') + '><i class="fa-solid fa-shield-halved"></i> ' + (task.type === 'telegram' ? 'Verify membership' : 'I completed this') + '</button></div>';
+        html += '<button class="tk-btn" type="button" data-action="verify"' + (allOpened(task, entry) ? '' : ' disabled') + '><i class="fa-solid fa-shield-halved"></i> ' + 'Verify' + '</button></div>';
+      }
+    } else if (task.type === 'xlink') {
+      if (done) {
+        html += '<div class="tk-actions"><button class="tk-btn success" type="button" disabled><i class="fa-solid fa-circle-check"></i> Verified</button></div>';
+        html += '<div class="tk-form"><input class="tk-input" type="text" value="' + (entry.value || '') + '" readonly aria-label="Verified comment link"></div>';
+      } else {
+        html += '<div class="tk-actions"><a class="tk-btn primary" href="' + task.postUrl + '" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-x-twitter"></i > Comment</a></div>';
+        html += '<div class="tk-form"><input class="tk-input" type="url" placeholder="' + task.placeholder + '" aria-label="Link to your X comment" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" value="' + (drafts[task.id] || entry.value || '') + '"><button class="tk-btn primary" type="button" data-action="verify-comment"><i class="fa-solid fa-shield-halved"></i> Verify</button></div>';
       }
     } else {
-      if (task.type === 'xlink') html += '<div class="tk-actions"><a class="tk-btn primary" href="' + task.postUrl + '" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-x-twitter"></i> Open post to comment</a></div>';
       var locked = entry.saved && !editing[task.id];
-      html += '<div class="tk-form"><input class="tk-input" type="' + (task.type === 'email' ? 'email' : 'text') + '" placeholder="' + task.placeholder + '" aria-label="' + task.title + '" autocomplete="' + (task.type === 'email' ? 'email' : 'off') + '" spellcheck="false" autocapitalize="off"' + (task.type === 'xlink' ? ' inputmode="url"' : '') + (locked ? ' readonly' : '') + '>';
+      html += '<div class="tk-form"><input class="tk-input" type="' + (task.type === 'email' ? 'email' : 'text') + '" placeholder="' + task.placeholder + '" aria-label="' + task.title + '" autocomplete="' + (task.type === 'email' ? 'email' : 'off') + '" spellcheck="false" autocapitalize="off"' + (locked ? ' readonly' : '') + '>';
       html += locked ? '<button class="tk-btn" type="button" data-action="edit"><i class="fa-solid fa-pen"></i> Edit</button>' : '<button class="tk-btn primary" type="button" data-action="save"><i class="fa-solid fa-floppy-disk"></i> ' + (entry.saved ? 'Update' : 'Save') + '</button>' + (entry.saved ? '<button class="tk-btn" type="button" data-action="cancel">Cancel</button>' : '');
       html += '</div>';
     }
@@ -163,6 +181,14 @@
       if (!input.readOnly) drafts[input.closest('.tk-task').getAttribute('data-id')] = input.value;
     }
     listEl.innerHTML = TASKS.map(taskHTML).join('');
+    var accountPanel = document.getElementById('tk-x-account');
+    if (accountPanel) {
+      accountPanel.hidden = !xConnected;
+      var accountName = document.getElementById('tk-x-account-name');
+      var disconnectButton = document.getElementById('tk-x-disconnect');
+      if (accountName) accountName.textContent = xUsername ? '@' + xUsername : 'Connected X account';
+      if (disconnectButton) disconnectButton.disabled = disconnecting;
+    }
     var inputs = listEl.querySelectorAll('.tk-input');
     for (var j = 0; j < inputs.length; j++) {
       var field = inputs[j];
@@ -225,36 +251,179 @@
         save(); render();
       } else {
         button.disabled = false;
-        button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> ' + (task.type === 'telegram' ? 'Verify membership' : 'I completed this');
+        button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> ' + 'Verify';
         say(card, 'Telegram membership could not be confirmed. Try again after joining the channel.');
       }
     }).catch(function () { button.disabled = false; say(card, 'Something went wrong. Please try again.'); });
   }
+  function clearXProgress() {
+    ['x', 'like', 'repost', 'comment'].forEach(function (id) { state[id] = {}; });
+    delete drafts.comment;
+  }
   function checkXConnection() {
-    fetch('/api/x-auth/status', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (data) {
-      xConnected = !!(data && data.connected);
-      xUsername = xConnected ? String(data.username || '') : '';
+    fetch('/api/x-auth/status', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('Could not load X account status.');
+      return r.json();
+    }).then(function (data) {
+      var connected = !!(data && data.connected && data.userId);
+      var nextUserId = connected ? String(data.userId) : '';
+      // Never carry a previous account's in-memory task state into a new session.
+      if (nextUserId !== xUserId || !connected) clearXProgress();
+      xConnected = connected;
+      xUserId = nextUserId;
+      xUsername = connected ? String(data.username || '') : '';
+      ['x', 'like', 'repost'].forEach(function (id) {
+        state[id] = connected && data.verifiedTasks && data.verifiedTasks[id] === true ? { verified: true } : {};
+      });
+      state.comment = connected && typeof data.commentUrl === 'string' && data.commentUrl
+        ? { value: data.commentUrl, verified: true } : {};
       render();
-    }).catch(function () { xConnected = false; render(); });
+      if (xConnected) autoCheckXTasks();
+    }).catch(function () {
+      // A transient status/storage failure is not proof that the OAuth session
+      // was disconnected. Keep the last known participant state intact.
+      render();
+    });
+  }
+  function disconnectX() {
+    if (disconnecting || !xConnected) return;
+    disconnecting = true;
+    var button = document.getElementById('tk-x-disconnect');
+    var message = document.getElementById('tk-x-account-msg');
+    if (message) message.textContent = 'Disconnecting…';
+    render();
+    fetch('/api/x-auth/disconnect', { method: 'POST', credentials: 'same-origin' })
+      .then(function (response) {
+        return response.json().then(function (data) {
+          if (!response.ok || !data.ok) throw new Error(data.error || 'Could not disconnect X account.');
+          xConnected = false;
+          xUserId = '';
+          xUsername = '';
+          clearXProgress();
+          disconnecting = false;
+          render();
+          if (message) message.textContent = 'X account disconnected.';
+        });
+      })
+      .catch(function (error) {
+        disconnecting = false;
+        render();
+        if (message) message.textContent = error.message || 'Could not disconnect X account. Please try again.';
+      });
   }
   function verifyX(task, button, card) {
+    var verifyingUserId = xUserId;
+    if (!xConnected || !verifyingUserId) return say(card, 'Connect your X account before verifying this task.');
     button.disabled = true;
-    button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Checking X…';
+    button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ';
     fetch('/api/x-auth/verify', {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ task: task.apiTask })
+      body: JSON.stringify({ task: task.apiTask, refreshNegative: true })
     }).then(function (response) {
-      return response.json().then(function (data) {
+      return response.text().then(function (raw) {
+        var data;
+        try { data = JSON.parse(raw); }
+        catch (parseError) {
+          throw new Error('The verification service returned an invalid response (HTTP ' + response.status + '). Please try again later.');
+        }
         if (!response.ok || !data.ok) throw new Error(data.error || 'X API verification failed.');
-        if (!data.verified) throw new Error('X has not confirmed this action yet. Complete it on X and try again.');
+        if (!xConnected || xUserId !== verifyingUserId || String(data.userId || '') !== verifyingUserId) {
+          throw new Error('The connected X account changed during verification. Please verify again.');
+        }
+        if (!data.verified) {
+          state[task.id] = {};
+          render();
+          var refreshedCard = listEl.querySelector('.tk-task[data-id="' + task.id + '"]');
+          if (refreshedCard) say(refreshedCard, 'X no longer confirms this action. Complete it again to restore verification.');
+          return;
+        }
         state[task.id] = { verified: true };
+        render();
+        var verifiedCard = listEl.querySelector('.tk-task[data-id="' + task.id + '"]');
+        if (verifiedCard) say(verifiedCard, 'X currently confirms this action.', true);
+      });
+    }).catch(function (error) {
+      button.disabled = false;
+      button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Verify';
+      say(card, error.message || 'Could not verify this X task. Please try again.');
+    });
+  }
+
+  function autoCheckXTasks(refreshCached) {
+    if (!xConnected || !xUserId || xAutoCheckInFlight || document.visibilityState === 'hidden') return;
+    var now = Date.now();
+    // Page-load checks may reuse persistent cache; they must not suppress a
+    // fresh check when the participant returns to the tab.
+    var elapsed = refreshCached ? now - xLastReturnCheckAt : now - xLastAutoCheckAt;
+    if (refreshCached ? elapsed < X_RETURN_CHECK_COOLDOWN_MS : elapsed < X_AUTO_CHECK_INTERVAL_MS) return;
+
+    // Reconcile only tasks already shown as verified. This avoids spending X
+    // API credits checking actions the participant has not completed.
+    var pendingIds = ['x', 'like', 'repost'].filter(function (id) {
+      return !!(state[id] && state[id].verified === true);
+    });
+    if (refreshCached) xLastReturnCheckAt = now;
+    else xLastAutoCheckAt = now;
+    if (!pendingIds.length) return;
+
+    var checkingUserId = xUserId;
+    xAutoCheckInFlight = true;
+    Promise.all(pendingIds.map(function (id) {
+      var task = getTask(id);
+      return fetch('/api/x-auth/verify', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task: task.apiTask, refreshCached: refreshCached === true })
+      }).then(function (response) {
+        return response.text().then(function (raw) {
+          var data;
+          try { data = JSON.parse(raw); }
+          catch (error) { throw new Error('Invalid automatic verification response.'); }
+          if (!response.ok || !data.ok) throw new Error(data.error || 'Automatic X task check failed.');
+          if (!xConnected || xUserId !== checkingUserId || String(data.userId || '') !== checkingUserId) return false;
+          state[id] = data.verified === true ? { verified: true } : {};
+          return true;
+        });
+      }).catch(function () {
+        // A failed check must not revoke or falsely confirm the last known state.
+        return false;
+      });
+    })).then(function (results) {
+      if (results.some(function (updated) { return updated; })) render();
+    }).then(function () {
+      xAutoCheckInFlight = false;
+    }, function () {
+      xAutoCheckInFlight = false;
+    });
+  }
+
+  function verifyComment(task, button, card) {
+    var input = card.querySelector('.tk-input');
+    var parsed = validate(task, input && input.value);
+    if (!parsed.ok) return say(card, parsed.msg);
+    button.disabled = true;
+    button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Checking…';
+    fetch('/api/x-auth/verify-reply', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ commentUrl: parsed.value })
+    }).then(function (response) {
+      return response.text().then(function (raw) {
+        var data;
+        try { data = JSON.parse(raw); }
+        catch (e) { throw new Error('The verification service returned an invalid response (HTTP ' + response.status + ').'); }
+        if (!response.ok || !data.ok) throw new Error(data.error || 'X API comment verification failed.');
+        if (!data.verified) throw new Error('X has not confirmed that comment as a direct reply to the Vibez launch post.');
+        state[task.id] = { value: parsed.value, verified: true };
+        delete drafts[task.id];
+        save();
         render();
       });
     }).catch(function (error) {
       button.disabled = false;
-      button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Verify with X API';
-      say(card, error.message || 'Could not verify this X task. Please try again.');
+      button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Verify';
+      say(card, error.message || 'Could not verify this comment. Please try again.');
     });
   }
 
@@ -323,6 +492,9 @@
     });
   }
 
+  var disconnectButton = document.getElementById('tk-x-disconnect');
+  if (disconnectButton) disconnectButton.addEventListener('click', disconnectX);
+
   listEl.addEventListener('click', function (event) {
     var element = event.target.closest('[data-action]');
     if (!element) return;
@@ -332,6 +504,7 @@
     var action = element.getAttribute('data-action');
     if (action === 'connect-x') { window.location.href = '/api/x-auth/start'; }
     else if (action === 'verify-x') verifyX(task, element, card);
+    else if (action === 'verify-comment') verifyComment(task, element, card);
     else if (action === 'open') {
       var index = element.getAttribute('data-i');
       var entry = state[id] || {};
@@ -343,7 +516,7 @@
       else say(card, Object.keys(opened).length + ' of ' + task.links.length + ' steps opened.', true);
     } else if (action === 'verify') verify(task, element, card);
     else if (action === 'save') submitValue(id);
-    else if (action === 'edit') { editing[id] = true; render(); var field = listEl.querySelector('.tk-task[data-id="' + id + '"] .tk-input'); if (field) field.focus(); }
+    else if (action === 'edit') { if (task.type === 'xlink' && state[id] && state[id].verified) return; editing[id] = true; render(); var field = listEl.querySelector('.tk-task[data-id="' + id + '"] .tk-input'); if (field) field.focus(); }
     else if (action === 'cancel') { delete editing[id]; delete drafts[id]; render(); }
   });
   listEl.addEventListener('keydown', function (event) {
@@ -357,4 +530,9 @@
   loadTelegramWidget();
   render();
   checkXConnection();
+  // Revalidate quietly while the task page is open; no participant action needed.
+  window.setInterval(autoCheckXTasks, X_AUTO_CHECK_INTERVAL_MS);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') autoCheckXTasks(true);
+  });
 })();
