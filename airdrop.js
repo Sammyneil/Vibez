@@ -365,31 +365,39 @@
 
     var checkingUserId = xUserId;
     xAutoCheckInFlight = true;
-    Promise.all(pendingIds.map(function (id) {
-      var task = getTask(id);
-      return fetch('/api/x-auth/verify', {
-        method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ task: task.apiTask })
-      }).then(function (response) {
-        return response.text().then(function (raw) {
-          var data;
-          try { data = JSON.parse(raw); }
-          catch (error) { throw new Error('Invalid automatic verification response.'); }
-          if (!response.ok || !data.ok) throw new Error(data.error || 'Automatic X task check failed.');
-          if (!xConnected || xUserId !== checkingUserId || String(data.userId || '') !== checkingUserId) return false;
-          state[id] = data.verified === true ? { verified: true } : {};
-          return true;
-        });
-      }).catch(function () {
-        // A failed check must not revoke or falsely confirm the last known state.
-        return false;
-      });
-    })).then(function (results) {
-      if (results.some(function (updated) { return updated; })) render();
-    }).then(function () {
-      xAutoCheckInFlight = false;
-    }, function () {
+    (async function () {
+      var updated = false;
+      try {
+        // Keep each participant's background checks sequential. Concurrent
+        // max-cost reservations across Follow/Like/Repost can temporarily hit
+        // the shared ceiling even when the eventual reconciled cost is lower.
+        for (var i = 0; i < pendingIds.length; i++) {
+          if (!xConnected || xUserId !== checkingUserId) break;
+          var id = pendingIds[i];
+          var task = getTask(id);
+          try {
+            var response = await fetch('/api/x-auth/verify', {
+              method: 'POST', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ task: task.apiTask })
+            });
+            var raw = await response.text();
+            var data;
+            try { data = JSON.parse(raw); }
+            catch (error) { throw new Error('Invalid automatic verification response.'); }
+            if (!response.ok || !data.ok) throw new Error(data.error || 'Automatic X task check failed.');
+            if (!xConnected || xUserId !== checkingUserId || String(data.userId || '') !== checkingUserId) break;
+            state[id] = data.verified === true ? { verified: true } : {};
+            updated = true;
+          } catch (error) {
+            // A failed check must not revoke or falsely confirm the last known state.
+          }
+        }
+        if (updated) render();
+      } finally {
+        xAutoCheckInFlight = false;
+      }
+    })().catch(function () {
       xAutoCheckInFlight = false;
     });
   }
