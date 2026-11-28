@@ -108,7 +108,7 @@ async function verifyXReply(value) {
     if (!author || author.username.toLowerCase() !== parsed.username.toLowerCase()) {
       return { ok: false, status: 400, error: 'The X username in your link does not match the post author.' };
     }
-    return { ok: true };
+    return { ok: true, authorId: tweet.author_id, username: author.username };
   } catch (error) {
     console.error('X reply verification request failed:', error && error.message);
     return { ok: false, status: 503, error: 'X reply verification is temporarily unavailable. Please try again.' };
@@ -225,12 +225,36 @@ module.exports = async function handler(req, res) {
     return res.status(xReply.status).json({ ok: false, error: xReply.error });
   }
 
+  // Never trust browser task flags: require the persisted server-side X checks.
+  try {
+    const verifierResponse = await fetch(
+      supabaseUrl + '/rest/v1/vibez_x_verifier_state?select=done&singleton=eq.true',
+      { headers: { apikey: apiKey, ...(secretKey ? {} : { Authorization: 'Bearer ' + apiKey }) } }
+    );
+    if (!verifierResponse.ok) throw new Error('Verifier state unavailable');
+    const verifierRows = await verifierResponse.json();
+    const verified = verifierRows[0] && verifierRows[0].done || {};
+    const followVerified = verified[xReply.authorId + ':x'] === true;
+    const likeRepostVerified = verified[xReply.authorId + ':rt'] === true;
+    if (!followVerified || !likeRepostVerified) {
+      return res.status(400).json({ ok: false, error: 'Please complete and verify your X follow, like and repost tasks before submitting.' });
+    }
+  } catch (error) {
+    console.error('Persisted X task verification lookup failed:', error && error.message);
+    return res.status(503).json({ ok: false, error: 'X task verification is temporarily unavailable. Please try again.' });
+  }
+
   const record = {
     email,
     wallet_address: walletAddress,
     comment_url: commentUrl,
-    x_follow_self_reported: body.xFollowSelfReported === true,
-    x_like_repost_self_reported: body.xLikeRepostSelfReported === true,
+    x_follow_verified: true,
+    x_like_verified: true,
+    x_repost_verified: true,
+    x_follow_self_reported: false,
+    x_like_repost_self_reported: false,
+    x_user_id: xReply.authorId,
+    x_username: xReply.username,
     consent_at: new Date().toISOString()
   };
 
