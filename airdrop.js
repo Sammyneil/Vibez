@@ -159,6 +159,7 @@
       var locked = entry.saved && !editing[task.id];
       html += '<div class="tk-form"><input class="tk-input" type="' + (task.type === 'email' ? 'email' : 'text') + '" placeholder="' + task.placeholder + '" aria-label="' + task.title + '" autocomplete="' + (task.type === 'email' ? 'email' : 'off') + '" spellcheck="false" autocapitalize="off"' + (locked ? ' readonly' : '') + '>';
       html += locked ? '<button class="tk-btn" type="button" data-action="edit"><i class="fa-solid fa-pen"></i> Edit</button>' : '<button class="tk-btn primary" type="button" data-action="save"><i class="fa-solid fa-floppy-disk"></i> ' + (entry.saved ? 'Update' : 'Save') + '</button>' + (entry.saved ? '<button class="tk-btn" type="button" data-action="cancel">Cancel</button>' : '');
+      html += '</div>';
     }
     return html + '<div class="tk-msg" role="status" aria-live="polite"></div></div>';
   }
