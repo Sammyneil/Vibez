@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const xOAuth = require('../lib/x-oauth');
 const MEMBER_STATUSES = new Set(['creator', 'administrator', 'member']);
 const MAX_LOGIN_AGE_SECONDS = 24 * 60 * 60;
 
@@ -60,60 +61,6 @@ function parseCommentUrl(value) {
   }
 }
 
-async function verifyXReply(value) {
-  const parsed = parseCommentUrl(value);
-  if (!parsed) return { ok: false, status: 400, error: 'Please provide a valid X comment link.' };
-
-  const bearerToken = process.env.X_API_BEARER_TOKEN || '';
-  if (!bearerToken) {
-    return { ok: false, status: 503, error: 'X reply verification is not configured yet. Please try again later.' };
-  }
-
-  const endpoint = new URL('https://api.x.com/2/tweets/' + encodeURIComponent(parsed.id));
-  endpoint.searchParams.set('tweet.fields', 'author_id,referenced_tweets');
-  endpoint.searchParams.set('expansions', 'author_id');
-  endpoint.searchParams.set('user.fields', 'username');
-
-  try {
-    const response = await fetch(endpoint.toString(), {
-      headers: { Authorization: 'Bearer ' + bearerToken }
-    });
-    if (response.status === 404) {
-      return { ok: false, status: 400, error: 'That X post could not be found. Check the comment link and try again.' };
-    }
-    if (response.status === 401 || response.status === 403) {
-      console.error('X API rejected the reply-verification credentials:', response.status);
-      return { ok: false, status: 503, error: 'X reply verification is temporarily unavailable.' };
-    }
-    if (response.status === 429 || response.status >= 500) {
-      return { ok: false, status: 503, error: 'X reply verification is temporarily unavailable. Please try again.' };
-    }
-    if (!response.ok) {
-      console.error('X reply verification failed with status:', response.status);
-      return { ok: false, status: 502, error: 'Could not verify that X reply. Please try again.' };
-    }
-
-    const payload = await response.json();
-    const tweet = payload && payload.data;
-    const repliedTo = tweet && Array.isArray(tweet.referenced_tweets)
-      ? tweet.referenced_tweets.find((reference) => reference.type === 'replied_to')
-      : null;
-    const author = payload && payload.includes && Array.isArray(payload.includes.users)
-      ? payload.includes.users.find((user) => user.id === tweet.author_id)
-      : null;
-
-    if (!tweet || !repliedTo || repliedTo.id !== '2125564862365364671') {
-      return { ok: false, status: 400, error: 'Your X post must be a direct reply to the official Vibez launch post.' };
-    }
-    if (!author || author.username.toLowerCase() !== parsed.username.toLowerCase()) {
-      return { ok: false, status: 400, error: 'The X username in your link does not match the post author.' };
-    }
-    return { ok: true };
-  } catch (error) {
-    console.error('X reply verification request failed:', error && error.message);
-    return { ok: false, status: 503, error: 'X reply verification is temporarily unavailable. Please try again.' };
-  }
-}
 
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -219,8 +166,29 @@ module.exports = async function handler(req, res) {
     return res.status(502).json({ ok: false, error: 'Could not verify Telegram membership. Please try again.' });
   }
 
-  // Only spend X API quota after consent and signed Telegram membership are verified.
-  const xReply = await verifyXReply(commentUrl);
+  // Verify every X task server-side; ignore all client-supplied completion flags.
+  if (!xOAuth.ready()) {
+    return res.status(503).json({ ok: false, error: 'X account verification is not configured yet.' });
+  }
+  let xSession;
+  let xTasks;
+  try {
+    xSession = await xOAuth.loadSession(req);
+    if (!xSession) {
+      return res.status(401).json({ ok: false, error: 'Connect your X account and verify all X tasks before submitting.' });
+    }
+    xTasks = await xOAuth.verifyTasks(xSession, null, { forceRefresh: true });
+    if (!xTasks.x || !xTasks.like || !xTasks.repost) {
+      return res.status(400).json({ ok: false, error: 'X has not confirmed all required follow, like and repost tasks.' });
+    }
+  } catch (error) {
+    console.error('X task verification during submission failed:', error && error.message);
+    return res.status(error.status === 401 ? 401 : error.status === 429 ? 503 : 502)
+      .json({ ok: false, error: error.message || 'X task verification is temporarily unavailable.' });
+  }
+
+  // Keep the original reply-post ownership and parent-post verification.
+  const xReply = await xOAuth.verifyReply(xSession, commentUrl, { forceRefresh: true });
   if (!xReply.ok) {
     return res.status(xReply.status).json({ ok: false, error: xReply.error });
   }
@@ -229,8 +197,11 @@ module.exports = async function handler(req, res) {
     email,
     wallet_address: walletAddress,
     comment_url: commentUrl,
-    x_follow_self_reported: body.xFollowSelfReported === true,
-    x_like_repost_self_reported: body.xLikeRepostSelfReported === true,
+    x_user_id: xSession.x_user_id,
+    x_username: xSession.x_username,
+    x_follow_verified: true,
+    x_like_verified: true,
+    x_repost_verified: true,
     consent_at: new Date().toISOString()
   };
 

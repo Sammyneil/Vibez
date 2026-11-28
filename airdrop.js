@@ -10,8 +10,9 @@
   var POST_ID = '2125564862365364671';
   var POST_URL = 'https://x.com/' + X_ACCOUNT + '/status/' + POST_ID;
   var TASKS = [
-    { id: 'x', type: 'link', icon: 'fa-brands fa-x-twitter', title: 'Follow us on X', desc: 'Follow @' + X_ACCOUNT + ', then confirm below.', links: [{ label: 'Follow on X', url: 'https://x.com/' + X_ACCOUNT, icon: 'fa-brands fa-x-twitter' }] },
-    { id: 'rt', type: 'link', icon: 'fa-solid fa-retweet', title: 'Like and Repost', desc: 'Like and repost our launch post, then confirm below.', links: [{ label: 'Like', url: 'https://x.com/intent/like?tweet_id=' + POST_ID, icon: 'fa-solid fa-heart' }, { label: 'Repost', url: 'https://x.com/intent/retweet?tweet_id=' + POST_ID, icon: 'fa-solid fa-retweet' }] },
+    { id: 'x', type: 'xapi', apiTask: 'x', icon: 'fa-brands fa-x-twitter', title: 'Follow us on X', desc: 'Connect your X account. Vibez checks your follow through the X API.', links: [{ label: 'Open @' + X_ACCOUNT, url: 'https://x.com/' + X_ACCOUNT, icon: 'fa-brands fa-x-twitter' }] },
+    { id: 'like', type: 'xapi', apiTask: 'like', icon: 'fa-solid fa-heart', title: 'Like the launch post', desc: 'Like the official Vibez launch post. We verify the like through the X API.', links: [{ label: 'Open launch post', url: POST_URL, icon: 'fa-brands fa-x-twitter' }] },
+    { id: 'repost', type: 'xapi', apiTask: 'repost', icon: 'fa-solid fa-retweet', title: 'Repost the launch post', desc: 'Repost the official Vibez launch post. We verify the repost through the X API.', links: [{ label: 'Open launch post', url: POST_URL, icon: 'fa-solid fa-retweet' }] },
     { id: 'comment', type: 'xlink', icon: 'fa-solid fa-comment', title: 'Comment', desc: 'Comment on our launch post, then paste the link to your comment.', postUrl: POST_URL, placeholder: 'https://x.com/yourname/status/…' },
     { id: 'tg', type: 'telegram', icon: 'fa-brands fa-telegram', title: 'Join our Telegram', desc: 'Join the community channel. Membership is checked securely.', links: [{ label: 'Open Telegram', url: 'https://t.me/vibecoinonsoll', icon: 'fa-brands fa-telegram' }] },
     { id: 'email', type: 'email', icon: 'fa-solid fa-envelope', title: 'Drop your email', desc: 'Used for airdrop updates and announcements.', placeholder: 'you@example.com' },
@@ -25,6 +26,8 @@
   var state = load();
   var telegramBotId = '';
   var telegramAuth = null;
+  var xConnected = false;
+  var xUsername = '';
 
   function load() {
     var saved = {};
@@ -36,7 +39,7 @@
       var age = Date.now() - Number(saved.savedAt || 0);
       if (saved.savedAt && (!Number.isFinite(age) || age > CONFIG.PROGRESS_TTL_MS || age < 0)) saved = {};
       var clean = { version: 3, savedAt: Date.now() };
-      ['x', 'rt'].forEach(function (id) {
+      ['x', 'like', 'repost'].forEach(function (id) {
         var entry = saved[id] && typeof saved[id] === 'object' ? saved[id] : {};
         var opened = {};
         if (entry.opened && typeof entry.opened === 'object') {
@@ -44,7 +47,7 @@
             if (/^\d{1,2}$/.test(key) && entry.opened[key] === true) opened[key] = true;
           });
         }
-        clean[id] = { verified: entry.verified === true, opened: opened };
+        clean[id] = { opened: opened };
       });
       clean.submitted = saved.submitted === true;
       localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(clean));
@@ -60,7 +63,7 @@
     // Persist only non-identifying task progress. Never serialize participant fields
     // (email, wallet, reply URL) or Telegram identity/authentication data.
     var clean = { version: 3, savedAt: Date.now(), submitted: state.submitted === true };
-    ['x', 'rt'].forEach(function (id) {
+    ['x', 'like', 'repost'].forEach(function (id) {
       var entry = state[id] && typeof state[id] === 'object' ? state[id] : {};
       var opened = {};
       if (entry.opened && typeof entry.opened === 'object') {
@@ -68,7 +71,7 @@
           if (/^\d{1,2}$/.test(key) && entry.opened[key] === true) opened[key] = true;
         });
       }
-      clean[id] = { verified: entry.verified === true, opened: opened };
+      clean[id] = { opened: opened };
     });
     try {
       localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(clean));
@@ -116,6 +119,7 @@
   }
   function isDone(task) {
     var entry = state[task.id] || {};
+    if (task.type === 'xapi') return !!entry.verified;
     if (task.type === 'link' || task.type === 'telegram') return !!entry.verified;
     return !!entry.saved && validate(task, entry.value).ok;
   }
@@ -126,9 +130,17 @@
   function taskHTML(task, index) {
     var entry = state[task.id] || {};
     var done = isDone(task);
-    var label = task.type === 'link' || task.type === 'telegram' ? 'Completed' : 'Saved';
+    var label = task.type === 'xapi' ? 'API-verified' : (task.type === 'link' || task.type === 'telegram' ? 'Completed' : 'Saved');
     var html = '<div class="tk-task' + (done ? ' done' : '') + '" data-id="' + task.id + '"><div class="tk-head"><div class="tk-icon"><i class="' + task.icon + '"></i></div><div class="tk-info"><div class="tk-title"><span class="tk-num">' + (index + 1) + '</span>' + task.title + '</div><p class="tk-desc">' + task.desc + '</p></div><span class="tk-pill' + (done ? ' ok' : '') + '">' + (done ? '<i class="fa-solid fa-check"></i> ' + label : 'Pending') + '</span></div>';
-    if (task.type === 'link' || task.type === 'telegram') {
+    if (task.type === 'xapi') {
+      if (done) html += '<div class="tk-actions"><button class="tk-btn success" type="button" disabled><i class="fa-solid fa-circle-check"></i> Verified by X API' + (xUsername ? ' · @' + xUsername : '') + '</button></div>';
+      else {
+        html += '<div class="tk-actions"><a class="tk-btn primary" href="' + task.links[0].url + '" target="_blank" rel="noopener noreferrer"><i class="' + task.links[0].icon + '"></i> ' + task.links[0].label + '</a>';
+        if (!xConnected) html += '<button class="tk-btn" type="button" data-action="connect-x"><i class="fa-brands fa-x-twitter"></i> Connect X account</button>';
+        else html += '<button class="tk-btn" type="button" data-action="verify-x"><i class="fa-solid fa-shield-halved"></i> Verify with X API</button>';
+        html += '</div>';
+      }
+    } else if (task.type === 'link' || task.type === 'telegram') {
       if (done) html += '<div class="tk-actions"><button class="tk-btn success" type="button" disabled><i class="fa-solid fa-circle-check"></i> Completed</button></div>';
       else {
         var opened = entry.opened || {};
@@ -206,7 +218,7 @@
   function verify(task, button, card) {
     button.disabled = true;
     button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Checking…';
-    var result = task.type === 'telegram' ? (telegramBotId ? verifyTelegram() : Promise.resolve(false)) : Promise.resolve(true);
+    var result = task.type === 'telegram' ? (telegramBotId ? verifyTelegram() : Promise.resolve(false)) : Promise.resolve(false);
     result.then(function (ok) {
       if (ok) {
         state[task.id] = Object.assign({}, state[task.id], { verified: true });
@@ -214,10 +226,38 @@
       } else {
         button.disabled = false;
         button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> ' + (task.type === 'telegram' ? 'Verify membership' : 'I completed this');
-        say(card, task.type === 'telegram' ? 'Telegram membership could not be confirmed. Try again after joining the channel.' : 'Please complete the linked steps, then try again.');
+        say(card, 'Telegram membership could not be confirmed. Try again after joining the channel.');
       }
     }).catch(function () { button.disabled = false; say(card, 'Something went wrong. Please try again.'); });
   }
+  function checkXConnection() {
+    fetch('/api/x-auth/status', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (data) {
+      xConnected = !!(data && data.connected);
+      xUsername = xConnected ? String(data.username || '') : '';
+      render();
+    }).catch(function () { xConnected = false; render(); });
+  }
+  function verifyX(task, button, card) {
+    button.disabled = true;
+    button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Checking X…';
+    fetch('/api/x-auth/verify', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ task: task.apiTask })
+    }).then(function (response) {
+      return response.json().then(function (data) {
+        if (!response.ok || !data.ok) throw new Error(data.error || 'X API verification failed.');
+        if (!data.verified) throw new Error('X has not confirmed this action yet. Complete it on X and try again.');
+        state[task.id] = { verified: true };
+        render();
+      });
+    }).catch(function (error) {
+      button.disabled = false;
+      button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Verify with X API';
+      say(card, error.message || 'Could not verify this X task. Please try again.');
+    });
+  }
+
   function submitValue(id) {
     var task = getTask(id);
     var card = listEl.querySelector('.tk-task[data-id="' + id + '"]');
@@ -238,7 +278,7 @@
     var consent = document.getElementById('tk-consent');
     if (state.submitted) return;
     if (!TASKS.every(isDone)) {
-      status.textContent = 'Please complete all six tasks first.';
+      status.textContent = 'Please complete all seven tasks first.';
       return;
     }
     if (!consent || !consent.checked) {
@@ -262,8 +302,6 @@
         email: email,
         walletAddress: walletAddress,
         commentUrl: commentUrl,
-        xFollowSelfReported: !!(state.x || {}).verified,
-        xLikeRepostSelfReported: !!(state.rt || {}).verified,
         consent: true,
         telegramAuth: telegramAuth
       })
@@ -292,7 +330,9 @@
     var id = card.getAttribute('data-id');
     var task = getTask(id);
     var action = element.getAttribute('data-action');
-    if (action === 'open') {
+    if (action === 'connect-x') { window.location.href = '/api/x-auth/start'; }
+    else if (action === 'verify-x') verifyX(task, element, card);
+    else if (action === 'open') {
       var index = element.getAttribute('data-i');
       var entry = state[id] || {};
       var opened = Object.assign({}, entry.opened);
@@ -316,4 +356,5 @@
   document.getElementById('tk-submit-btn').addEventListener('click', submitEntry);
   loadTelegramWidget();
   render();
+  checkXConnection();
 })();
