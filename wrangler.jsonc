@@ -11,5 +11,9 @@
     "API_ORIGIN": "https://vibez-landing-page-a864f2580d-bad43j72s-vibez-team.vercel.app"
   },
   "preview_urls": true,
-  "previews": {}
+  "previews": {
+    "vars": {
+      "API_ORIGIN": "https://vibez-landing-page-a864f2580d-bad43j72s-vibez-team.vercel.app"
+    }
+  }
 }
