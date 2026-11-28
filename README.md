@@ -23,7 +23,10 @@ Cloudflare Workers uses a separate static-assets build. Run `node scripts/build-
 Configure these as encrypted or sensitive server-side variables in Preview and Production. Never put these values in browser JavaScript.
 
 - `TELEGRAM_BOT_TOKEN` — bot token used to validate Telegram Login Widget signatures and check channel membership.
-- `X_API_BEARER_TOKEN` — X API bearer token used by `/api/submit` to confirm the submitted post is a direct reply to the official Vibez launch post and that the URL username matches the author.
+- `X_API_BEARER_TOKEN` — app-only X API bearer token used to verify the submitted reply post against the official Vibez launch post.
+- `X_OAUTH_CLIENT_ID` and `X_OAUTH_CLIENT_SECRET` — confidential X OAuth 2.0 app credentials for participant sign-in (PKCE).
+- `X_OAUTH_REDIRECT_URI` — exact callback registered in the X Developer Portal; defaults to `https://www.vibecoinonsol.online/api/x-auth/callback`.
+- `X_OAUTH_SESSION_SECRET` — random 32-byte (64 hex characters) key used to encrypt participant OAuth tokens at rest.
 - `SUPABASE_URL` — Supabase project URL (or `NEXT_PUBLIC_SUPABASE_URL` as a fallback).
 - `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY` — server-side key used to write participant records. Keep it out of all client-side code. New `sb_secret_*` keys are sent as the `apikey` header and are not treated as JWT Bearer tokens.
 - `RATE_LIMIT_SECRET` — optional dedicated secret for HMAC-hashing rate-limit identifiers. If unset, the configured Supabase server key is used as the HMAC secret; set a separate random value in Preview and Production for key separation.
@@ -41,9 +44,11 @@ Apply the SQL migrations in `supabase/migrations/` to the linked Supabase projec
 
 - The browser validates input formats and stores unfinished task progress in local storage.
 - Telegram login signatures and channel membership are checked server-side.
-- The follow and like/repost tasks are user-confirmed; they are not independently verified against X.
+- Follow, like, and repost tasks require participant X OAuth 2.0 authorization and are checked server-side against the X API. The browser cannot mark these tasks complete itself.
+- OAuth uses PKCE, short-lived state, an HttpOnly/Secure/SameSite session cookie, encrypted token storage, and refresh-token rotation. Disconnect removes the server-side OAuth session.
 - The submitted X post is checked server-side for a direct `replied_to` reference to the official Vibez launch post (`2125564862365364671`); the username in the submitted URL must match the post author.
-- Submission requires consent, a valid Telegram login and current channel membership, a valid email, a valid Solana address, and successful X reply verification.
+- Submission independently rechecks the participant's X follow, like, and repost status and the X reply link on the server. It ignores client-supplied task-completion flags.
+- Submission requires consent, a valid Telegram login and current channel membership, a connected X account with all required actions verified, a valid email, and a valid Solana address.
 - Participant records are written to `public.airdrop_entries` by the server. Duplicate wallet addresses are upserted.
 
 ## Project settings
@@ -54,7 +59,6 @@ Apply the SQL migrations in `supabase/migrations/` to the linked Supabase projec
 ## Disclaimer
 
 $VIBEZ is a meme coin with no intrinsic value or expectation of financial return. Cryptocurrency trading carries substantial risk of loss and is not suitable for everyone. Always DYOR.
-
 
 ## Legal pages
 
