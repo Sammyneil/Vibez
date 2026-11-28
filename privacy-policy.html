@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#5b21ff">
+  <title>Privacy Policy | $VIBEZ</title>
+  <link rel="icon" type="image/jpeg" href="/logo.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:light;--ink:#0b0b12;--muted:#5c566b;--purple:#5b21ff;--pink:#ff2fa6;--line:#e9e4f1}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#fff7f0,#f7f1ff 55%,#effaff);color:var(--ink);font:16px/1.75 Inter,Arial,sans-serif}
+    header{padding:22px 20px;border-bottom:1px solid var(--line);background:#ffffffdf}nav{max-width:900px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+    .brand{font:900 1.35rem Outfit,sans-serif;letter-spacing:.04em}.links{display:flex;gap:18px;flex-wrap:wrap}.links a,.back{color:var(--purple);font-weight:700;text-decoration:none}
+    main{max-width:900px;margin:48px auto;padding:0 20px 64px}.paper{background:#fff;border:1px solid var(--line);border-radius:24px;padding:clamp(24px,5vw,52px);box-shadow:0 18px 55px #25104b12}
+    .eyebrow{color:var(--purple);font-size:.78rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase}h1,h2{font-family:Outfit,Inter,sans-serif;line-height:1.2}h1{font-size:clamp(2.2rem,6vw,3.5rem);margin:.35rem 0 1rem}h2{font-size:1.35rem;margin:2rem 0 .55rem}p,li{color:#393447}a{overflow-wrap:anywhere}.notice{padding:16px 18px;border-left:4px solid var(--pink);background:#fff3fa;border-radius:10px;color:#463447}.meta{color:var(--muted);font-size:.9rem}.footer{max-width:900px;margin:0 auto;padding:0 20px 36px;color:var(--muted);font-size:.85rem}
+    @media(max-width:560px){header{padding:16px}.links{gap:12px;font-size:.9rem}main{margin:24px auto}}
+  </style>
+</head>
+<body>
+  <header><nav><a class="brand" href="/">$VIBEZ</a><div class="links"><a href="/terms">Terms</a><a href="/privacy-policy">Privacy</a><a href="https://x.com/Vibez_coin" target="_blank" rel="noopener noreferrer">Official X</a></div></nav></header>
+  <main><article class="paper">
+    <div class="eyebrow">Your information</div>
+    <h1>Privacy Policy</h1>
+    <p class="meta">Effective date: 28 November 2026</p>
+    <p>This Privacy Policy explains how the Vibez project (“Vibez”, “we”, “us”) handles information when you visit <a href="https://www.vibecoinonsol.online">vibecoinonsol.online</a> or use its airdrop features. Please read it before submitting an entry.</p>
+    <div class="notice"><strong>In brief:</strong> If you submit an airdrop entry, the current website sends your email address, public Solana wallet address, and X reply link to Vibez's server for campaign administration. It also checks Telegram login and channel membership. The website's current X follow and like/repost confirmations are self-reported.</div>
+
+    <h2>1. Information we collect</h2>
+    <ul>
+      <li><strong>Airdrop entry information:</strong> email address, public Solana wallet address, link to your X reply, and the time you consented and submitted your entry.</li>
+      <li><strong>Telegram verification information:</strong> Telegram login data supplied for verification, including the Telegram user identifier and authentication fields. The server validates the Telegram login and checks channel membership. The current submission handler does not include the Telegram login object or raw Telegram user ID in the participant entry it stores.</li>
+      <li><strong>Task progress in your browser:</strong> the site uses browser local storage for non-identifying task progress, such as whether you marked X tasks complete and whether you opened task links. The current implementation is designed not to save your email, wallet address, X reply link, or Telegram authentication data in that local storage.</li>
+      <li><strong>Security and rate-limiting data:</strong> the server derives keyed hashes from the client IP address, Telegram user identifier, and wallet address to enforce submission limits. The current rate-limit flow is designed to store these hashes rather than the raw identifiers in the rate-limit records.</li>
+      <li><strong>Technical and usage information:</strong> the website is served through hosting and delivery infrastructure and loads Vercel Web Analytics. Those providers may process technical information such as browser/device details, page requests, referrer information, and network metadata to deliver, secure, and measure the site.</li>
+    </ul>
+
+    <h2>2. How we use information</h2>
+    <p>We use information to receive and administer airdrop entries; validate the format and ownership consistency of submitted X reply links; check Telegram login authenticity and channel membership; communicate campaign-related updates where you have provided an email and consented to the stated use; prevent duplicate, abusive, or automated submissions; protect the website; troubleshoot service issues; and comply with legal obligations.</p>
+    <p>The current X reply check requests public post information from the X API to confirm that the submitted post directly replies to the official Vibez launch post and that the account username in the submitted link matches the post author. The current website does not use X OAuth to access a participant's private account data. Follow and like/repost tasks are presently user-confirmed, not independently verified by the website.</p>
+
+    <h2>3. When information is shared</h2>
+    <p>We share information only as needed to operate and protect the Services, including with infrastructure and service providers used for hosting, database storage, security, analytics, Telegram verification, and X post verification. Those providers process information under their own terms and privacy practices. We may also disclose information where required by law, to protect rights and safety, investigate abuse, or in connection with a transfer of project operations. We do not sell your personal information.</p>
+
+    <h2>4. Storage and retention</h2>
+    <p>Airdrop entry information is sent to the project's database provider for campaign administration. Browser task progress remains in your browser until it expires, is cleared, or is removed by you; the current progress record has a 30-day validity window. Server-side entry and security records may be retained for as long as reasonably necessary for campaign administration, security, dispute handling, and legal obligations. The project has not published a fixed deletion schedule for these server-side records.</p>
+
+    <h2>5. Security</h2>
+    <p>We use server-side verification, access-controlled database operations, and hashed identifiers for rate limiting. No website, transmission, database, or internet service can be guaranteed completely secure. Use a wallet address intended to be public and never enter a seed phrase, private key, wallet password, or exchange credentials into the Vibez website.</p>
+
+    <h2>6. Your choices and requests</h2>
+    <p>You can clear the site's local storage through your browser settings. You may also contact the Vibez team to ask about access, correction, or deletion of personal information associated with an entry. We may need enough information to identify the relevant entry and may retain information where the law or legitimate security needs require it. Contact us through the <a href="https://t.me/vibecoinonsoll" target="_blank" rel="noopener noreferrer">official Telegram channel</a> or <a href="https://x.com/Vibez_coin" target="_blank" rel="noopener noreferrer">official X account</a>; do not send passwords, private keys, seed phrases, or authentication codes.</p>
+
+    <h2>7. Children</h2>
+    <p>The Services are not directed to children and are not intended for anyone who is not legally permitted to participate in the relevant campaign or use the connected third-party services. If you believe a child has submitted personal information, contact the Vibez team using the channels above.</p>
+
+    <h2>8. Third-party services and international processing</h2>
+    <p>The website links to and relies on third-party services, including X, Telegram, hosting, analytics, and database providers. Their processing is governed by their own privacy notices. These providers may process information in countries other than the country where you live, subject to the safeguards and legal requirements applicable to them.</p>
+
+    <h2>9. Changes to this Policy</h2>
+    <p>We may update this Policy as the website, campaign, or verification features change. The revised version will be published here with an updated effective date. Please review it periodically.</p>
+
+    <h2>10. Contact</h2>
+    <p>For privacy questions or requests, contact the Vibez team through the <a href="https://t.me/vibecoinonsoll" target="_blank" rel="noopener noreferrer">official Telegram channel</a> or the <a href="https://x.com/Vibez_coin" target="_blank" rel="noopener noreferrer">official X account</a>.</p>
+    <p class="meta">This notice describes the website implementation reviewed for publication and is not legal advice. It should be reviewed against the project's legal identity, actual provider agreements, campaign jurisdictions, and any future X OAuth implementation before launch.</p>
+    <p><a class="back" href="/">← Back to Vibez</a></p>
+  </article></main>
+  <div class="footer">© 2026 $VIBEZ. All rights reserved.</div>
+</body>
+</html>
