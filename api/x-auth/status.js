@@ -26,6 +26,6 @@ module.exports = async function (req, res) {
     });
   } catch (error) {
     console.error('X OAuth session status failed:', error.message);
-    return res.status(200).json({ ok: true, connected: false });
+    return res.status(503).json({ ok: false, error: 'Could not load X account status. Please retry shortly.' });
   }
 };
