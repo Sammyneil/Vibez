@@ -32,7 +32,7 @@ function installFetch({ lists = {}, xResponse = { data: [] } } = {}) {
   global.fetch = async (url, options = {}) => {
     const value = String(url);
     if (value.includes('/rest/v1/vibez_x_verifier_state?')) {
-      return response(200, [{ lists, comments: {}, spent_usd: 0 }]);
+      return response(200, [{ lists, comments: {}, account_id: 'official-account-id', spent_usd: 0 }]);
     }
     if (value.includes('/rest/v1/rpc/vibez_x_charge')) {
       calls.charges++;
