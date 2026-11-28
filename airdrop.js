@@ -514,6 +514,6 @@
   // Revalidate quietly while the task page is open; no participant action needed.
   window.setInterval(autoCheckXTasks, X_AUTO_CHECK_INTERVAL_MS);
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible') autoCheckXTasks();
+    if (document.visibilityState === 'visible') { xLastAutoCheckAt = 0; autoCheckXTasks(); }
   });
 })();
