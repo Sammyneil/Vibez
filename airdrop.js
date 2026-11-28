@@ -28,6 +28,8 @@
   var telegramAuth = null;
   var xConnected = false;
   var xUsername = '';
+  var xUserId = '';
+  var disconnecting = false;
 
   function load() {
     var saved = {};
@@ -170,6 +172,14 @@
       if (!input.readOnly) drafts[input.closest('.tk-task').getAttribute('data-id')] = input.value;
     }
     listEl.innerHTML = TASKS.map(taskHTML).join('');
+    var accountPanel = document.getElementById('tk-x-account');
+    if (accountPanel) {
+      accountPanel.hidden = !xConnected;
+      var accountName = document.getElementById('tk-x-account-name');
+      var disconnectButton = document.getElementById('tk-x-disconnect');
+      if (accountName) accountName.textContent = xUsername ? '@' + xUsername : 'Connected X account';
+      if (disconnectButton) disconnectButton.disabled = disconnecting;
+    }
     var inputs = listEl.querySelectorAll('.tk-input');
     for (var j = 0; j < inputs.length; j++) {
       var field = inputs[j];
@@ -237,22 +247,65 @@
       }
     }).catch(function () { button.disabled = false; say(card, 'Something went wrong. Please try again.'); });
   }
+  function clearXProgress() {
+    ['x', 'like', 'repost', 'comment'].forEach(function (id) { state[id] = {}; });
+    delete drafts.comment;
+  }
   function checkXConnection() {
-    fetch('/api/x-auth/status', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (data) {
-      xConnected = !!(data && data.connected);
-      xUsername = xConnected ? String(data.username || '') : '';
-      if (xConnected && data.verifiedTasks) {
-        ['x', 'like', 'repost'].forEach(function (id) {
-          if (data.verifiedTasks[id] === true) state[id] = { verified: true };
-        });
-      }
-      if (xConnected && typeof data.commentUrl === 'string' && data.commentUrl) {
-        state.comment = { value: data.commentUrl, verified: true };
-      }
+    fetch('/api/x-auth/status', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('Could not load X account status.');
+      return r.json();
+    }).then(function (data) {
+      var connected = !!(data && data.connected && data.userId);
+      var nextUserId = connected ? String(data.userId) : '';
+      // Never carry a previous account's in-memory task state into a new session.
+      if (nextUserId !== xUserId || !connected) clearXProgress();
+      xConnected = connected;
+      xUserId = nextUserId;
+      xUsername = connected ? String(data.username || '') : '';
+      ['x', 'like', 'repost'].forEach(function (id) {
+        state[id] = connected && data.verifiedTasks && data.verifiedTasks[id] === true ? { verified: true } : {};
+      });
+      state.comment = connected && typeof data.commentUrl === 'string' && data.commentUrl
+        ? { value: data.commentUrl, verified: true } : {};
       render();
-    }).catch(function () { xConnected = false; render(); });
+    }).catch(function () {
+      xConnected = false;
+      xUserId = '';
+      xUsername = '';
+      clearXProgress();
+      render();
+    });
+  }
+  function disconnectX() {
+    if (disconnecting || !xConnected) return;
+    disconnecting = true;
+    var button = document.getElementById('tk-x-disconnect');
+    var message = document.getElementById('tk-x-account-msg');
+    if (message) message.textContent = 'Disconnecting…';
+    render();
+    fetch('/api/x-auth/disconnect', { method: 'POST', credentials: 'same-origin' })
+      .then(function (response) {
+        return response.json().then(function (data) {
+          if (!response.ok || !data.ok) throw new Error(data.error || 'Could not disconnect X account.');
+          xConnected = false;
+          xUserId = '';
+          xUsername = '';
+          clearXProgress();
+          disconnecting = false;
+          render();
+          if (message) message.textContent = 'X account disconnected.';
+        });
+      })
+      .catch(function (error) {
+        disconnecting = false;
+        render();
+        if (message) message.textContent = error.message || 'Could not disconnect X account. Please try again.';
+      });
   }
   function verifyX(task, button, card) {
+    var verifyingUserId = xUserId;
+    if (!xConnected || !verifyingUserId) return say(card, 'Connect your X account before verifying this task.');
     button.disabled = true;
     button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ';
     fetch('/api/x-auth/verify', {
@@ -268,6 +321,9 @@
         }
         if (!response.ok || !data.ok) throw new Error(data.error || 'X API verification failed.');
         if (!data.verified) throw new Error('X has not confirmed this action yet. Complete it on X and try again.');
+        if (!xConnected || xUserId !== verifyingUserId || String(data.userId || '') !== verifyingUserId) {
+          throw new Error('The connected X account changed during verification. Please verify again.');
+        }
         state[task.id] = { verified: true };
         render();
       });
@@ -371,6 +427,9 @@
       status.textContent = error && error.message ? error.message : 'Could not submit your entry. Please try again.';
     });
   }
+
+  var disconnectButton = document.getElementById('tk-x-disconnect');
+  if (disconnectButton) disconnectButton.addEventListener('click', disconnectX);
 
   listEl.addEventListener('click', function (event) {
     var element = event.target.closest('[data-action]');
