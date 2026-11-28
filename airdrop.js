@@ -134,7 +134,7 @@
       else {
         var opened = entry.opened || {};
         html += '<div class="tk-actions">' + task.links.map(function (link, i) { return '<a class="tk-btn ' + (opened[i] ? 'success' : 'primary') + '" data-action="open" data-i="' + i + '" href="' + link.url + '" target="_blank" rel="noopener noreferrer"><i class="' + (opened[i] ? 'fa-solid fa-check' : link.icon) + '"></i> ' + link.label + '</a>'; }).join('');
-        html += '<button class="tk-btn" type="button" data-action="verify"' + (allOpened(task, entry) ? '' : ' disabled') + '><i class="fa-solid fa-shield-halved"></i> ' + (task.type === 'telegram' ? 'Verify membership' : (selfReported ? 'I did this (self-confirm)' : 'I completed this')) + '</button></div>';
+        html += '<button class="tk-btn" type="button" data-action="verify"' + (allOpened(task, entry) ? '' : ' disabled') + '><i class="' + (selfReported ? 'fa-solid fa-circle-check' : 'fa-solid fa-shield-halved') + '"></i> ' + (task.type === 'telegram' ? 'Verify membership' : (selfReported ? 'I did this (self-confirm)' : 'I completed this')) + '</button></div>';
       }
     } else {
       if (task.type === 'xlink') html += '<div class="tk-actions"><a class="tk-btn primary" href="' + task.postUrl + '" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-x-twitter"></i> Open post to comment</a></div>';
@@ -214,7 +214,7 @@
         save(); render();
       } else {
         button.disabled = false;
-        button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> ' + (task.type === 'telegram' ? 'Verify membership' : ((task.id === 'x' || task.id === 'rt') ? 'I did this (self-confirm)' : 'I completed this'));
+        button.innerHTML = '<i class="' + ((task.id === 'x' || task.id === 'rt') ? 'fa-solid fa-circle-check' : 'fa-solid fa-shield-halved') + '"></i> ' + (task.type === 'telegram' ? 'Verify membership' : ((task.id === 'x' || task.id === 'rt') ? 'I did this (self-confirm)' : 'I completed this'));
         say(card, task.type === 'telegram' ? 'Telegram membership could not be confirmed. Try again after joining the channel.' : 'Please complete the linked steps, then try again.');
       }
     }).catch(function () { button.disabled = false; say(card, 'Something went wrong. Please try again.'); });
