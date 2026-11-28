@@ -34,9 +34,15 @@ module.exports = async function handler(req, res) {
         headers: { Prefer: 'return=representation' }
       }
     );
+    const deletedCount = Array.isArray(deleted) ? deleted.length : 0;
+    // Emit a non-sensitive success event so scheduled execution can be
+    // confirmed from Vercel runtime logs, including runs deleting zero rows.
+    console.info('Expired X OAuth session cleanup completed:', JSON.stringify({
+      deleted: deletedCount
+    }));
     return res.status(200).json({
       ok: true,
-      deleted: Array.isArray(deleted) ? deleted.length : 0
+      deleted: deletedCount
     });
   } catch (error) {
     console.error('Expired X OAuth session cleanup failed:', error && error.message || 'unknown error');
