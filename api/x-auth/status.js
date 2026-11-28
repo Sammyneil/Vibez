@@ -20,6 +20,7 @@ module.exports = async function (req, res) {
       ok: true,
       connected: true,
       username: session.x_username,
+      userId: session.x_user_id,
       verifiedTasks: cached.tasks,
       commentUrl: cached.commentUrl
     });
