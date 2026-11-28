@@ -24,7 +24,7 @@ declare changed integer;
 begin
   update public.vibez_x_verifier_state
      set spent_usd = spent_usd + p_usd, updated_at = now()
-   where singleton = true and p_usd >= 0 and spent_usd + p_usd <= 4.75;
+   where singleton = true and spent_usd + p_usd >= 0 and spent_usd + p_usd <= 4.75;
   get diagnostics changed = row_count;
   return changed = 1;
 end;
