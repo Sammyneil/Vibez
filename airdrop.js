@@ -36,6 +36,8 @@
   var xAutoCheckInFlight = false;
   var xLastAutoCheckAt = 0;
   var X_AUTO_CHECK_INTERVAL_MS = 15 * 60 * 1000;
+  // Avoid repeated X API checks when a participant rapidly switches tabs.
+  var X_RETURN_CHECK_COOLDOWN_MS = 60 * 1000;
 
   function load() {
     var saved = {};
@@ -347,16 +349,18 @@
     });
   }
 
-  function autoCheckXTasks() {
+  function autoCheckXTasks(refreshCached) {
     if (!xConnected || !xUserId || xAutoCheckInFlight || document.visibilityState === 'hidden') return;
-    if (Date.now() - xLastAutoCheckAt < X_AUTO_CHECK_INTERVAL_MS) return;
+    var now = Date.now();
+    var elapsed = now - xLastAutoCheckAt;
+    if (refreshCached ? elapsed < X_RETURN_CHECK_COOLDOWN_MS : elapsed < X_AUTO_CHECK_INTERVAL_MS) return;
 
     // Reconcile only tasks already shown as verified. This avoids spending X
     // API credits checking actions the participant has not completed.
     var pendingIds = ['x', 'like', 'repost'].filter(function (id) {
       return !!(state[id] && state[id].verified === true);
     });
-    xLastAutoCheckAt = Date.now();
+    xLastAutoCheckAt = now;
     if (!pendingIds.length) return;
 
     var checkingUserId = xUserId;
@@ -366,7 +370,7 @@
       return fetch('/api/x-auth/verify', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ task: task.apiTask })
+        body: JSON.stringify({ task: task.apiTask, refreshCached: refreshCached === true })
       }).then(function (response) {
         return response.text().then(function (raw) {
           var data;
@@ -525,6 +529,6 @@
   // Revalidate quietly while the task page is open; no participant action needed.
   window.setInterval(autoCheckXTasks, X_AUTO_CHECK_INTERVAL_MS);
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible') { xLastAutoCheckAt = 0; autoCheckXTasks(); }
+    if (document.visibilityState === 'visible') autoCheckXTasks(true);
   });
 })();
