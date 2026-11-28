@@ -35,10 +35,7 @@
   var disconnecting = false;
   var xAutoCheckInFlight = false;
   var xLastAutoCheckAt = 0;
-  var xLastReturnCheckAt = 0;
   var X_AUTO_CHECK_INTERVAL_MS = 15 * 60 * 1000;
-  // Avoid repeated X API checks when a participant rapidly switches tabs.
-  var X_RETURN_CHECK_COOLDOWN_MS = 60 * 1000;
 
   function load() {
     var saved = {};
@@ -350,21 +347,20 @@
     });
   }
 
-  function autoCheckXTasks(refreshCached) {
+  function autoCheckXTasks() {
     if (!xConnected || !xUserId || xAutoCheckInFlight || document.visibilityState === 'hidden') return;
     var now = Date.now();
-    // Page-load checks may reuse persistent cache; they must not suppress a
-    // fresh check when the participant returns to the tab.
-    var elapsed = refreshCached ? now - xLastReturnCheckAt : now - xLastAutoCheckAt;
-    if (refreshCached ? elapsed < X_RETURN_CHECK_COOLDOWN_MS : elapsed < X_AUTO_CHECK_INTERVAL_MS) return;
+    // Use one shared cooldown for initial load, tab returns, and the periodic
+    // timer. The server refreshes only evidence older than its cache TTL.
+    var elapsed = now - xLastAutoCheckAt;
+    if (elapsed < X_AUTO_CHECK_INTERVAL_MS) return;
 
     // Reconcile only tasks already shown as verified. This avoids spending X
     // API credits checking actions the participant has not completed.
     var pendingIds = ['x', 'like', 'repost'].filter(function (id) {
       return !!(state[id] && state[id].verified === true);
     });
-    if (refreshCached) xLastReturnCheckAt = now;
-    else xLastAutoCheckAt = now;
+    xLastAutoCheckAt = now;
     if (!pendingIds.length) return;
 
     var checkingUserId = xUserId;
@@ -374,7 +370,7 @@
       return fetch('/api/x-auth/verify', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ task: task.apiTask, refreshCached: refreshCached === true })
+        body: JSON.stringify({ task: task.apiTask })
       }).then(function (response) {
         return response.text().then(function (raw) {
           var data;
@@ -533,6 +529,6 @@
   // Revalidate quietly while the task page is open; no participant action needed.
   window.setInterval(autoCheckXTasks, X_AUTO_CHECK_INTERVAL_MS);
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible') autoCheckXTasks(true);
+    if (document.visibilityState === 'visible') autoCheckXTasks();
   });
 })();

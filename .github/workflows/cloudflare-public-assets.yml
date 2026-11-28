@@ -18,6 +18,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Run X verification regression tests
+        run: node --test tests/x-verification-cache.test.js
+
       - name: Build the public asset directory
         run: node scripts/build-worker.mjs
 
