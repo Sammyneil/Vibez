@@ -35,10 +35,7 @@
   var disconnecting = false;
   var xAutoCheckInFlight = false;
   var xLastAutoCheckAt = 0;
-  var xLastReturnCheckAt = 0;
   var X_AUTO_CHECK_INTERVAL_MS = 15 * 60 * 1000;
-  // Avoid repeated X API checks when a participant rapidly switches tabs.
-  var X_RETURN_CHECK_COOLDOWN_MS = 60 * 1000;
 
   function load() {
     var saved = {};
@@ -350,7 +347,7 @@
     });
   }
 
-  function autoCheckXTasks(refreshCached) {
+  function autoCheckXTasks() {
     if (!xConnected || !xUserId || xAutoCheckInFlight || document.visibilityState === 'hidden') return;
     var now = Date.now();
     // Use one shared cooldown for initial load, tab returns, and the periodic
@@ -532,6 +529,6 @@
   // Revalidate quietly while the task page is open; no participant action needed.
   window.setInterval(autoCheckXTasks, X_AUTO_CHECK_INTERVAL_MS);
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible') autoCheckXTasks(true);
+    if (document.visibilityState === 'visible') autoCheckXTasks();
   });
 })();
