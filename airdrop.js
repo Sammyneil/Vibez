@@ -225,7 +225,7 @@
         save(); render();
       } else {
         button.disabled = false;
-        button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> ' + (task.type === 'telegram' ? 'Verify membership' : 'I completed this');
+        button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> ' + 'Verify';
         say(card, 'Telegram membership could not be confirmed. Try again after joining the channel.');
       }
     }).catch(function () { button.disabled = false; say(card, 'Something went wrong. Please try again.'); });
