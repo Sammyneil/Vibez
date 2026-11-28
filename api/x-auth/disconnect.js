@@ -1,0 +1,2 @@
+const x=require('../../lib/x-oauth');
+module.exports=async function(req,res){res.setHeader('Cache-Control','no-store');if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false});}try{const s=await x.loadSession(req);if(s)await x.db('x_oauth_sessions?session_hash=eq.'+s.session_hash,{method:'DELETE'});}catch(e){console.error('X disconnect failed:',e.message);}x.clearCookie(res);return res.status(200).json({ok:true});};
