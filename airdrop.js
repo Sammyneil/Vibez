@@ -138,7 +138,7 @@
     var label = task.type === 'xapi' || task.type === 'xlink' || task.type === 'link' || task.type === 'telegram' ? 'Verified' : 'Saved';
     var html = '<div class="tk-task' + (done ? ' done' : '') + '" data-id="' + task.id + '"><div class="tk-head"><div class="tk-icon"><i class="' + task.icon + '"></i></div><div class="tk-info"><div class="tk-title"><span class="tk-num">' + (index + 1) + '</span>' + task.title + '</div><p class="tk-desc">' + task.desc + '</p></div><span class="tk-pill' + (done ? ' ok' : '') + '">' + (done ? '<i class="fa-solid fa-check"></i> ' + label : 'Pending') + '</span></div>';
     if (task.type === 'xapi') {
-      if (done) html += '<div class="tk-actions"><button class="tk-btn success" type="button" disabled><i class="fa-solid fa-circle-check"></i> Verified</button></div>';
+      if (done) html += '<div class="tk-actions"><button class="tk-btn success" type="button" disabled><i class="fa-solid fa-circle-check"></i> Verified</button><button class="tk-btn" type="button" data-action="verify-x"><i class="fa-solid fa-rotate"></i> Recheck</button></div>';
       else {
         html += '<div class="tk-actions"><a class="tk-btn primary" href="' + task.links[0].url + '" target="_blank" rel="noopener noreferrer"><i class="' + task.links[0].icon + '"></i> ' + task.links[0].label + '</a>';
         if (!xConnected) html += '<button class="tk-btn" type="button" data-action="connect-x"><i class="fa-brands fa-x-twitter"></i> Connect X account</button>';
@@ -155,7 +155,7 @@
     } else if (task.type === 'xlink') {
       if (done) {
         html += '<div class="tk-actions"><button class="tk-btn success" type="button" disabled><i class="fa-solid fa-circle-check"></i> Verified</button></div>';
-        html += '<div class="tk-form"><input class="tk-input" type="text" value="' + (entry.value || '') + '" readonly aria-label="Verified comment link"><button class="tk-btn" type="button" data-action="edit"><i class="fa-solid fa-pen"></i> Edit</button></div>';
+        html += '<div class="tk-form"><input class="tk-input" type="text" value="' + (entry.value || '') + '" readonly aria-label="Verified comment link"></div>';
       } else {
         html += '<div class="tk-actions"><a class="tk-btn primary" href="' + task.postUrl + '" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-x-twitter"></i > Comment</a></div>';
         html += '<div class="tk-form"><input class="tk-input" type="url" placeholder="' + task.placeholder + '" aria-label="Link to your X comment" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" value="' + (drafts[task.id] || entry.value || '') + '"><button class="tk-btn primary" type="button" data-action="verify-comment"><i class="fa-solid fa-shield-halved"></i> Verify</button></div>';
@@ -314,7 +314,7 @@
     fetch('/api/x-auth/verify', {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ task: task.apiTask })
+      body: JSON.stringify({ task: task.apiTask, forceRefresh: true })
     }).then(function (response) {
       return response.text().then(function (raw) {
         var data;
@@ -323,12 +323,20 @@
           throw new Error('The verification service returned an invalid response (HTTP ' + response.status + '). Please try again later.');
         }
         if (!response.ok || !data.ok) throw new Error(data.error || 'X API verification failed.');
-        if (!data.verified) throw new Error('X has not confirmed this action yet. Complete it on X and try again.');
         if (!xConnected || xUserId !== verifyingUserId || String(data.userId || '') !== verifyingUserId) {
           throw new Error('The connected X account changed during verification. Please verify again.');
         }
+        if (!data.verified) {
+          state[task.id] = {};
+          render();
+          var refreshedCard = listEl.querySelector('.tk-task[data-id="' + task.id + '"]');
+          if (refreshedCard) say(refreshedCard, 'X no longer confirms this action. Complete it again to restore verification.');
+          return;
+        }
         state[task.id] = { verified: true };
         render();
+        var verifiedCard = listEl.querySelector('.tk-task[data-id="' + task.id + '"]');
+        if (verifiedCard) say(verifiedCard, 'X currently confirms this action.', true);
       });
     }).catch(function (error) {
       button.disabled = false;
@@ -455,7 +463,7 @@
       else say(card, Object.keys(opened).length + ' of ' + task.links.length + ' steps opened.', true);
     } else if (action === 'verify') verify(task, element, card);
     else if (action === 'save') submitValue(id);
-    else if (action === 'edit') { editing[id] = true; if (task.type === 'xlink') { state[id] = { value: state[id].value || '', verified: false }; save(); } render(); var field = listEl.querySelector('.tk-task[data-id="' + id + '"] .tk-input'); if (field) field.focus(); }
+    else if (action === 'edit') { if (task.type === 'xlink' && state[id] && state[id].verified) return; editing[id] = true; render(); var field = listEl.querySelector('.tk-task[data-id="' + id + '"] .tk-input'); if (field) field.focus(); }
     else if (action === 'cancel') { delete editing[id]; delete drafts[id]; render(); }
   });
   listEl.addEventListener('keydown', function (event) {
