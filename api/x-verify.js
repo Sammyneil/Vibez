@@ -67,7 +67,7 @@ async function reservedXGet(path, params, maximumCost, unitCost) {
   await charge(maximumCost);
   try {
     const result = await xGet(path, params);
-    const actual = (result.data || []).length * unitCost;
+    const actual = (Array.isArray(result.data) ? result.data.length : (result.data ? 1 : 0)) * unitCost;
     await refund(maximumCost - actual);
     return result;
   } catch (error) {
@@ -161,7 +161,9 @@ async function lookupComment(id) {
 async function verifyTask(task, commentLink) {
   const match = String(commentLink || '').match(/status\/(\d{5,25})/);
   if (!match) return { verified: false, message: 'Save your comment link first. It identifies the X account to verify.' };
-  const s = await state(), c = await lookupComment(match[1]);
+  const s = await state();
+  await accountId(s);
+  const c = await lookupComment(match[1]);
   if (!c.ok) return { verified: false, message: c.reason };
   const uid = c.authorId, key = uid + ':' + task;
   if (s.done[key]) return { verified: true };
