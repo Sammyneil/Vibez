@@ -53,12 +53,18 @@ export default {
         }
       }
 
-      const cookies = typeof upstream.headers.getSetCookie === "function"
+      let cookies = typeof upstream.headers.getSetCookie === "function"
         ? upstream.headers.getSetCookie()
-        : (upstream.headers.get("Set-Cookie") ? [upstream.headers.get("Set-Cookie")] : []);
+        : [];
+      // Some upstream runtimes expose multiple Set-Cookie values as one
+      // combined header. Split only at cookie boundaries, not Expires commas.
+      if (!cookies.length) {
+        const combined = upstream.headers.get("Set-Cookie");
+        if (combined) cookies = combined.split(/,(?=\\s*[^;,=\\s]+=)/);
+      }
       if (cookies.length) {
         responseHeaders.delete("Set-Cookie");
-        for (const cookie of cookies) responseHeaders.append("Set-Cookie", rewriteCookie(cookie));
+        for (const cookie of cookies) responseHeaders.append("Set-Cookie", rewriteCookie(cookie.trim()));
       }
 
       responseHeaders.set("Cache-Control", "no-store");
