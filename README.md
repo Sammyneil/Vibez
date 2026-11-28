@@ -54,3 +54,11 @@ Apply the SQL migrations in `supabase/migrations/` to the linked Supabase projec
 ## Disclaimer
 
 $VIBEZ is a meme coin with no intrinsic value or expectation of financial return. Cryptocurrency trading carries substantial risk of loss and is not suitable for everyone. Always DYOR.
+
+
+## Legal pages
+
+- Terms of Service: https://www.vibecoinonsol.online/terms
+- Privacy Policy: https://www.vibecoinonsol.online/privacy-policy
+
+These public-facing legal notices describe the current website and airdrop flow. Review and update them whenever data collection, campaign rules, providers, or verification behavior changes. They are general website notices, not a substitute for jurisdiction-specific legal advice.
