@@ -56,6 +56,25 @@ async function charge(amount) {
   if (result !== true) throw new BudgetError('budget');
   memory.state.spent_usd = Number(memory.state.spent_usd || 0) + amount;
 }
+async function refund(amount) {
+  if (amount <= 0) return;
+  const result = await dbRequest('rpc/vibez_x_charge', { method: 'POST', body: JSON.stringify({ p_usd: -amount }) });
+  if (result !== true) throw new Error('Could not reconcile X API budget reservation');
+  memory.state.spent_usd = Math.max(0, Number(memory.state.spent_usd || 0) - amount);
+}
+async function reservedXGet(path, params, maximumCost, unitCost) {
+  if (!canAfford(maximumCost)) throw new BudgetError('budget');
+  await charge(maximumCost);
+  try {
+    const result = await xGet(path, params);
+    const actual = (result.data || []).length * unitCost;
+    await refund(maximumCost - actual);
+    return result;
+  } catch (error) {
+    await refund(maximumCost);
+    throw error;
+  }
+}
 function canAfford(amount) {
   const s = memory.state;
   return Number(s.spent_usd || 0) + amount <= CFG.budget - CFG.reserve;
@@ -80,9 +99,8 @@ async function xGet(path, params) {
 async function accountId(s) {
   if (s.account_id) return s.account_id;
   if (!canAfford(CFG.price.user)) throw new BudgetError('budget');
-  const b = await xGet('/2/users/by/username/' + CFG.account);
+  const b = await reservedXGet('/2/users/by/username/' + CFG.account, {}, CFG.price.user, CFG.price.user);
   if (!b.data || !b.data.id) throw new Error('X account lookup returned no ID');
-  await charge(CFG.price.user);
   await persist({ account_id: b.data.id });
   return b.data.id;
 }
@@ -97,8 +115,7 @@ async function crawl(name) {
     const params = { max_results: spec.size };
     if (spec.author) params['tweet.fields'] = 'author_id';
     if (token) params.pagination_token = token;
-    const page = await xGet(path, params), rows = page.data || [];
-    if (rows.length) await charge(rows.length * spec.price);
+    const page = await reservedXGet(path, params, maximum, spec.price), rows = page.data || [];
     let fresh = 0;
     rows.forEach((row) => { const id = spec.author ? row.author_id : row.id; if (id && !ids.has(id)) { ids.add(id); fresh++; } });
     pages++;
@@ -129,10 +146,8 @@ async function lookupComment(id) {
   if (cached && (cached.ok || Date.now() - cached.at < CFG.negativeTtlMs)) return cached;
   if (memory.comments[id]) return memory.comments[id];
   const pending = (async () => {
-    if (!canAfford(CFG.price.post)) throw new BudgetError('budget');
-    const b = await xGet('/2/tweets/' + encodeURIComponent(id), { 'tweet.fields': 'author_id,conversation_id,referenced_tweets' });
+    const b = await reservedXGet('/2/tweets/' + encodeURIComponent(id), { 'tweet.fields': 'author_id,conversation_id,referenced_tweets' }, CFG.price.post, CFG.price.post);
     const t = b.data;
-    await charge(CFG.price.post);
     const isReply = (t.referenced_tweets || []).some((r) => r.type === 'replied_to' && r.id === CFG.postId);
     const ok = !!(isReply && t.conversation_id === CFG.postId && t.id !== CFG.postId && t.author_id !== (await state()).account_id);
     const result = { ok, authorId: t.author_id, at: Date.now(), reason: ok ? '' : 'That post is not a direct reply to our launch post.' };
@@ -173,9 +188,11 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ verified: false, message: 'Method not allowed.' }); }
   const body = safeParse(req.body);
   if (!body || JSON.stringify(body).length > 5000) return res.status(400).json({ verified: false, message: 'Invalid request.' });
-  const ip = String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || '').split(',')[0].trim();
-  if (!ip) return res.status(400).json({ verified: false, message: 'Could not identify this request.' });
+  const rawIp = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  if (!rawIp) return res.status(400).json({ verified: false, message: 'Could not identify this request.' });
   try {
+    const ipSecret = process.env.RATE_LIMIT_SECRET || config().key;
+    const ip = require('crypto').createHmac('sha256', ipSecret).update(rawIp).digest('hex');
     const s = await state(), now = Date.now(), hits = (s.ip_hits && s.ip_hits[ip] || []).filter((t) => now - t < 3600000);
     if (hits.length >= CFG.ipLimit) return res.status(429).json({ verified: false, message: 'Too many attempts. Please try again later.' });
     const ipHits = { ...(s.ip_hits || {}), [ip]: [...hits, now] };
