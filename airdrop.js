@@ -120,7 +120,7 @@
   function isDone(task) {
     var entry = state[task.id] || {};
     if (task.type === 'xapi') return !!entry.verified;
-    if (task.type === 'link' || task.type === 'telegram') return !!entry.verified;
+    if (task.type === 'xlink' || task.type === 'link' || task.type === 'telegram') return !!entry.verified;
     return !!entry.saved && validate(task, entry.value).ok;
   }
   function allOpened(task, entry) {
@@ -130,7 +130,7 @@
   function taskHTML(task, index) {
     var entry = state[task.id] || {};
     var done = isDone(task);
-    var label = task.type === 'xapi' || task.type === 'link' || task.type === 'telegram' ? 'Verified' : 'Saved';
+    var label = task.type === 'xapi' || task.type === 'xlink' || task.type === 'link' || task.type === 'telegram' ? 'Verified' : 'Saved';
     var html = '<div class="tk-task' + (done ? ' done' : '') + '" data-id="' + task.id + '"><div class="tk-head"><div class="tk-icon"><i class="' + task.icon + '"></i></div><div class="tk-info"><div class="tk-title"><span class="tk-num">' + (index + 1) + '</span>' + task.title + '</div><p class="tk-desc">' + task.desc + '</p></div><span class="tk-pill' + (done ? ' ok' : '') + '">' + (done ? '<i class="fa-solid fa-check"></i> ' + label : 'Pending') + '</span></div>';
     if (task.type === 'xapi') {
       if (done) html += '<div class="tk-actions"><button class="tk-btn success" type="button" disabled><i class="fa-solid fa-circle-check"></i> Verified</button></div>';
@@ -147,12 +147,18 @@
         html += '<div class="tk-actions">' + task.links.map(function (link, i) { return '<a class="tk-btn ' + (opened[i] ? 'success' : 'primary') + '" data-action="open" data-i="' + i + '" href="' + link.url + '" target="_blank" rel="noopener noreferrer"><i class="' + (opened[i] ? 'fa-solid fa-check' : link.icon) + '"></i> ' + link.label + '</a>'; }).join('');
         html += '<button class="tk-btn" type="button" data-action="verify"' + (allOpened(task, entry) ? '' : ' disabled') + '><i class="fa-solid fa-shield-halved"></i> ' + 'Verify' + '</button></div>';
       }
+    } else if (task.type === 'xlink') {
+      if (done) {
+        html += '<div class="tk-actions"><button class="tk-btn success" type="button" disabled><i class="fa-solid fa-circle-check"></i> Verified</button></div>';
+        html += '<div class="tk-form"><input class="tk-input" type="text" value="' + (entry.value || '') + '" readonly aria-label="Verified comment link"><button class="tk-btn" type="button" data-action="edit"><i class="fa-solid fa-pen"></i> Edit</button></div>';
+      } else {
+        html += '<div class="tk-actions"><a class="tk-btn primary" href="' + task.postUrl + '" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-x-twitter"></i> Open post to comment</a></div>';
+        html += '<div class="tk-form"><input class="tk-input" type="url" placeholder="' + task.placeholder + '" aria-label="Link to your X comment" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" value="' + (drafts[task.id] || entry.value || '') + '"><button class="tk-btn primary" type="button" data-action="verify-comment"><i class="fa-solid fa-shield-halved"></i> Verify</button></div>';
+      }
     } else {
-      if (task.type === 'xlink') html += '<div class="tk-actions"><a class="tk-btn primary" href="' + task.postUrl + '" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-x-twitter"></i> Open post to comment</a></div>';
       var locked = entry.saved && !editing[task.id];
-      html += '<div class="tk-form"><input class="tk-input" type="' + (task.type === 'email' ? 'email' : 'text') + '" placeholder="' + task.placeholder + '" aria-label="' + task.title + '" autocomplete="' + (task.type === 'email' ? 'email' : 'off') + '" spellcheck="false" autocapitalize="off"' + (task.type === 'xlink' ? ' inputmode="url"' : '') + (locked ? ' readonly' : '') + '>';
+      html += '<div class="tk-form"><input class="tk-input" type="' + (task.type === 'email' ? 'email' : 'text') + '" placeholder="' + task.placeholder + '" aria-label="' + task.title + '" autocomplete="' + (task.type === 'email' ? 'email' : 'off') + '" spellcheck="false" autocapitalize="off"' + (locked ? ' readonly' : '') + '>';
       html += locked ? '<button class="tk-btn" type="button" data-action="edit"><i class="fa-solid fa-pen"></i> Edit</button>' : '<button class="tk-btn primary" type="button" data-action="save"><i class="fa-solid fa-floppy-disk"></i> ' + (entry.saved ? 'Update' : 'Save') + '</button>' + (entry.saved ? '<button class="tk-btn" type="button" data-action="cancel">Cancel</button>' : '');
-      html += '</div>';
     }
     return html + '<div class="tk-msg" role="status" aria-live="polite"></div></div>';
   }
@@ -263,6 +269,35 @@
     });
   }
 
+  function verifyComment(task, button, card) {
+    var input = card.querySelector('.tk-input');
+    var parsed = validate(task, input && input.value);
+    if (!parsed.ok) return say(card, parsed.msg);
+    button.disabled = true;
+    button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Checking…';
+    fetch('/api/x-auth/verify-reply', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ commentUrl: parsed.value })
+    }).then(function (response) {
+      return response.text().then(function (raw) {
+        var data;
+        try { data = JSON.parse(raw); }
+        catch (e) { throw new Error('The verification service returned an invalid response (HTTP ' + response.status + ').'); }
+        if (!response.ok || !data.ok) throw new Error(data.error || 'X API comment verification failed.');
+        if (!data.verified) throw new Error('X has not confirmed that comment as a direct reply to the Vibez launch post.');
+        state[task.id] = { value: parsed.value, verified: true };
+        delete drafts[task.id];
+        save();
+        render();
+      });
+    }).catch(function (error) {
+      button.disabled = false;
+      button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Verify';
+      say(card, error.message || 'Could not verify this comment. Please try again.');
+    });
+  }
+
   function submitValue(id) {
     var task = getTask(id);
     var card = listEl.querySelector('.tk-task[data-id="' + id + '"]');
@@ -337,6 +372,7 @@
     var action = element.getAttribute('data-action');
     if (action === 'connect-x') { window.location.href = '/api/x-auth/start'; }
     else if (action === 'verify-x') verifyX(task, element, card);
+    else if (action === 'verify-comment') verifyComment(task, element, card);
     else if (action === 'open') {
       var index = element.getAttribute('data-i');
       var entry = state[id] || {};
@@ -348,7 +384,7 @@
       else say(card, Object.keys(opened).length + ' of ' + task.links.length + ' steps opened.', true);
     } else if (action === 'verify') verify(task, element, card);
     else if (action === 'save') submitValue(id);
-    else if (action === 'edit') { editing[id] = true; render(); var field = listEl.querySelector('.tk-task[data-id="' + id + '"] .tk-input'); if (field) field.focus(); }
+    else if (action === 'edit') { editing[id] = true; if (task.type === 'xlink') { state[id] = { value: state[id].value || '', verified: false }; save(); } render(); var field = listEl.querySelector('.tk-task[data-id="' + id + '"] .tk-input'); if (field) field.focus(); }
     else if (action === 'cancel') { delete editing[id]; delete drafts[id]; render(); }
   });
   listEl.addEventListener('keydown', function (event) {
