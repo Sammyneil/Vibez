@@ -352,26 +352,39 @@
   function autoCheckXTasks() {
     if (!xConnected || !xUserId || xAutoCheckInFlight || document.visibilityState === 'hidden') return;
     if (Date.now() - xLastAutoCheckAt < X_AUTO_CHECK_INTERVAL_MS) return;
+
+    // Reconcile only tasks already shown as verified. This avoids spending X
+    // API credits checking actions the participant has not completed.
+    var pendingIds = ['x', 'like', 'repost'].filter(function (id) {
+      return !!(state[id] && state[id].verified === true);
+    });
+    xLastAutoCheckAt = Date.now();
+    if (!pendingIds.length) return;
+
     var checkingUserId = xUserId;
     xAutoCheckInFlight = true;
-    xLastAutoCheckAt = Date.now();
-    fetch('/api/x-auth/verify', {
-      method: 'POST', credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ task: 'all', forceRefresh: true })
-    }).then(function (response) {
-      return response.json().then(function (data) {
-        if (!response.ok || !data.ok) throw new Error(data.error || 'Automatic X task check failed.');
-        if (!xConnected || xUserId !== checkingUserId || String(data.userId || '') !== checkingUserId) return;
-        var results = data.results || {};
-        ['x', 'like', 'repost'].forEach(function (id) {
-          state[id] = results[id] === true ? { verified: true } : {};
+    Promise.all(pendingIds.map(function (id) {
+      var task = getTask(id);
+      return fetch('/api/x-auth/verify', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task: task.apiTask, forceRefresh: true })
+      }).then(function (response) {
+        return response.text().then(function (raw) {
+          var data;
+          try { data = JSON.parse(raw); }
+          catch (error) { throw new Error('Invalid automatic verification response.'); }
+          if (!response.ok || !data.ok) throw new Error(data.error || 'Automatic X task check failed.');
+          if (!xConnected || xUserId !== checkingUserId || String(data.userId || '') !== checkingUserId) return false;
+          state[id] = data.verified === true ? { verified: true } : {};
+          return true;
         });
-        render();
+      }).catch(function () {
+        // A failed check must not revoke or falsely confirm the last known state.
+        return false;
       });
-    }).catch(function () {
-      // Keep the last known display during a temporary API/network failure;
-      // a successful forced check is required before changing task status.
+    })).then(function (results) {
+      if (results.some(function (updated) { return updated; })) render();
     }).then(function () {
       xAutoCheckInFlight = false;
     }, function () {
