@@ -33,6 +33,9 @@
   var xUsername = '';
   var xUserId = '';
   var disconnecting = false;
+  var xAutoCheckInFlight = false;
+  var xLastAutoCheckAt = 0;
+  var X_AUTO_CHECK_INTERVAL_MS = 15 * 60 * 1000;
 
   function load() {
     var saved = {};
@@ -138,7 +141,7 @@
     var label = task.type === 'xapi' || task.type === 'xlink' || task.type === 'link' || task.type === 'telegram' ? 'Verified' : 'Saved';
     var html = '<div class="tk-task' + (done ? ' done' : '') + '" data-id="' + task.id + '"><div class="tk-head"><div class="tk-icon"><i class="' + task.icon + '"></i></div><div class="tk-info"><div class="tk-title"><span class="tk-num">' + (index + 1) + '</span>' + task.title + '</div><p class="tk-desc">' + task.desc + '</p></div><span class="tk-pill' + (done ? ' ok' : '') + '">' + (done ? '<i class="fa-solid fa-check"></i> ' + label : 'Pending') + '</span></div>';
     if (task.type === 'xapi') {
-      if (done) html += '<div class="tk-actions"><button class="tk-btn success" type="button" disabled><i class="fa-solid fa-circle-check"></i> Verified</button><button class="tk-btn" type="button" data-action="verify-x"><i class="fa-solid fa-rotate"></i> Recheck</button></div>';
+      if (done) html += '<div class="tk-actions"><button class="tk-btn success" type="button" disabled><i class="fa-solid fa-circle-check"></i> Verified</button></div>';
       else {
         html += '<div class="tk-actions"><a class="tk-btn primary" href="' + task.links[0].url + '" target="_blank" rel="noopener noreferrer"><i class="' + task.links[0].icon + '"></i> ' + task.links[0].label + '</a>';
         if (!xConnected) html += '<button class="tk-btn" type="button" data-action="connect-x"><i class="fa-brands fa-x-twitter"></i> Connect X account</button>';
@@ -272,6 +275,7 @@
       state.comment = connected && typeof data.commentUrl === 'string' && data.commentUrl
         ? { value: data.commentUrl, verified: true } : {};
       render();
+      if (xConnected) autoCheckXTasks();
     }).catch(function () {
       xConnected = false;
       xUserId = '';
@@ -342,6 +346,36 @@
       button.disabled = false;
       button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Verify';
       say(card, error.message || 'Could not verify this X task. Please try again.');
+    });
+  }
+
+  function autoCheckXTasks() {
+    if (!xConnected || !xUserId || xAutoCheckInFlight || document.visibilityState === 'hidden') return;
+    if (Date.now() - xLastAutoCheckAt < X_AUTO_CHECK_INTERVAL_MS) return;
+    var checkingUserId = xUserId;
+    xAutoCheckInFlight = true;
+    xLastAutoCheckAt = Date.now();
+    fetch('/api/x-auth/verify', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ task: 'all', forceRefresh: true })
+    }).then(function (response) {
+      return response.json().then(function (data) {
+        if (!response.ok || !data.ok) throw new Error(data.error || 'Automatic X task check failed.');
+        if (!xConnected || xUserId !== checkingUserId || String(data.userId || '') !== checkingUserId) return;
+        var results = data.results || {};
+        ['x', 'like', 'repost'].forEach(function (id) {
+          state[id] = results[id] === true ? { verified: true } : {};
+        });
+        render();
+      });
+    }).catch(function () {
+      // Keep the last known display during a temporary API/network failure;
+      // a successful forced check is required before changing task status.
+    }).then(function () {
+      xAutoCheckInFlight = false;
+    }, function () {
+      xAutoCheckInFlight = false;
     });
   }
 
@@ -477,4 +511,9 @@
   loadTelegramWidget();
   render();
   checkXConnection();
+  // Revalidate quietly while the task page is open; no participant action needed.
+  window.setInterval(autoCheckXTasks, X_AUTO_CHECK_INTERVAL_MS);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') autoCheckXTasks();
+  });
 })();
