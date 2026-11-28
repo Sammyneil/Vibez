@@ -1,6 +1,7 @@
 (function () {
   var CONFIG = {
     VERIFY_ENDPOINT: '/api/verify',
+    X_VERIFY_ENDPOINT: '/api/x-verify',
     SUBMIT_ENDPOINT: '/api/submit',
     STORAGE_KEY: 'vibez_airdrop_progress_v3',
     LEGACY_STORAGE_KEY: 'vibez_airdrop_v2',
@@ -206,17 +207,38 @@
   function verify(task, button, card) {
     button.disabled = true;
     button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Checking…';
-    var result = task.type === 'telegram' ? (telegramBotId ? verifyTelegram() : Promise.resolve(false)) : Promise.resolve(true);
+    var result;
+    if (task.type === 'telegram') {
+      result = telegramBotId ? verifyTelegram() : Promise.resolve(false);
+    } else {
+      var comment = (state.comment || {}).value || '';
+      result = fetch(CONFIG.X_VERIFY_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task: task.id, comment: comment })
+      }).then(function (response) { return response.json(); }).then(function (data) {
+        if (!data || !data.verified) {
+          var error = new Error((data && data.message) || 'We could not verify this task yet.');
+          error.retryAfter = data && data.retryAfter;
+          throw error;
+        }
+        return true;
+      });
+    }
     result.then(function (ok) {
       if (ok) {
         state[task.id] = Object.assign({}, state[task.id], { verified: true });
         save(); render();
       } else {
         button.disabled = false;
-        button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> ' + (task.type === 'telegram' ? 'Verify membership' : 'I completed this');
+        button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> ' + (task.type === 'telegram' ? 'Verify membership' : 'Verify');
         say(card, task.type === 'telegram' ? 'Telegram membership could not be confirmed. Try again after joining the channel.' : 'Please complete the linked steps, then try again.');
       }
-    }).catch(function () { button.disabled = false; say(card, 'Something went wrong. Please try again.'); });
+    }).catch(function (error) {
+      button.disabled = false;
+      button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> ' + (task.type === 'telegram' ? 'Verify membership' : 'Verify');
+      say(card, error && error.message ? error.message : 'Something went wrong. Please try again.');
+    });
   }
   function submitValue(id) {
     var task = getTask(id);
@@ -224,12 +246,25 @@
     var input = card.querySelector('.tk-input');
     var result = validate(task, input.value);
     if (!result.ok) return say(card, result.msg);
-    state[id] = { value: result.value, saved: true };
-    delete editing[id];
-    delete drafts[id];
-    save(); render();
-    var fresh = listEl.querySelector('.tk-task[data-id="' + id + '"]');
-    if (fresh) say(fresh, task.type === 'xlink' ? 'Saved. Comment by @' + result.user + '.' : 'Saved. You can update it any time.', true);
+    function finish() {
+      state[id] = { value: result.value, saved: true };
+      delete editing[id];
+      delete drafts[id];
+      save(); render();
+      var fresh = listEl.querySelector('.tk-task[data-id="' + id + '"]');
+      if (fresh) say(fresh, task.type === 'xlink' ? 'Verified and saved. Comment by @' + result.user + '.' : 'Saved. You can update it any time.', true);
+    }
+    if (task.type === 'xlink') {
+      say(card, 'Checking your comment on X…', true);
+      fetch(CONFIG.X_VERIFY_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task: 'comment', comment: result.value })
+      }).then(function (response) { return response.json(); }).then(function (data) {
+        if (data && data.verified) finish();
+        else say(card, (data && data.message) || 'We could not verify that comment yet.');
+      }).catch(function () { say(card, 'X verification is temporarily unavailable. Please try again.'); });
+    } else finish();
   }
 
   function submitEntry() {
