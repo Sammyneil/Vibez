@@ -35,6 +35,7 @@
   var disconnecting = false;
   var xAutoCheckInFlight = false;
   var xLastAutoCheckAt = 0;
+  var xLastReturnCheckAt = 0;
   var X_AUTO_CHECK_INTERVAL_MS = 15 * 60 * 1000;
   // Avoid repeated X API checks when a participant rapidly switches tabs.
   var X_RETURN_CHECK_COOLDOWN_MS = 60 * 1000;
@@ -352,7 +353,9 @@
   function autoCheckXTasks(refreshCached) {
     if (!xConnected || !xUserId || xAutoCheckInFlight || document.visibilityState === 'hidden') return;
     var now = Date.now();
-    var elapsed = now - xLastAutoCheckAt;
+    // Page-load checks may reuse persistent cache; they must not suppress a
+    // fresh check when the participant returns to the tab.
+    var elapsed = refreshCached ? now - xLastReturnCheckAt : now - xLastAutoCheckAt;
     if (refreshCached ? elapsed < X_RETURN_CHECK_COOLDOWN_MS : elapsed < X_AUTO_CHECK_INTERVAL_MS) return;
 
     // Reconcile only tasks already shown as verified. This avoids spending X
@@ -360,7 +363,8 @@
     var pendingIds = ['x', 'like', 'repost'].filter(function (id) {
       return !!(state[id] && state[id].verified === true);
     });
-    xLastAutoCheckAt = now;
+    if (refreshCached) xLastReturnCheckAt = now;
+    else xLastAutoCheckAt = now;
     if (!pendingIds.length) return;
 
     var checkingUserId = xUserId;
