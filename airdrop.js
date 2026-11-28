@@ -245,7 +245,12 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ task: task.apiTask })
     }).then(function (response) {
-      return response.json().then(function (data) {
+      return response.text().then(function (raw) {
+        var data;
+        try { data = JSON.parse(raw); }
+        catch (parseError) {
+          throw new Error('The verification service returned an invalid response (HTTP ' + response.status + '). Please try again later.');
+        }
         if (!response.ok || !data.ok) throw new Error(data.error || 'X API verification failed.');
         if (!data.verified) throw new Error('X has not confirmed this action yet. Complete it on X and try again.');
         state[task.id] = { verified: true };
