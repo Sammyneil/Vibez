@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const xOAuth = require('../lib/x-oauth');
 const MEMBER_STATUSES = new Set(['creator', 'administrator', 'member']);
 const MAX_LOGIN_AGE_SECONDS = 24 * 60 * 60;
 
@@ -219,7 +220,28 @@ module.exports = async function handler(req, res) {
     return res.status(502).json({ ok: false, error: 'Could not verify Telegram membership. Please try again.' });
   }
 
-  // Only spend X API quota after consent and signed Telegram membership are verified.
+  // Verify every X task server-side; ignore all client-supplied completion flags.
+  if (!xOAuth.ready()) {
+    return res.status(503).json({ ok: false, error: 'X account verification is not configured yet.' });
+  }
+  let xSession;
+  let xTasks;
+  try {
+    xSession = await xOAuth.loadSession(req);
+    if (!xSession) {
+      return res.status(401).json({ ok: false, error: 'Connect your X account and verify all X tasks before submitting.' });
+    }
+    xTasks = await xOAuth.verifyTasks(xSession, null);
+    if (!xTasks.x || !xTasks.like || !xTasks.repost) {
+      return res.status(400).json({ ok: false, error: 'X has not confirmed all required follow, like and repost tasks.' });
+    }
+  } catch (error) {
+    console.error('X task verification during submission failed:', error && error.message);
+    return res.status(error.status === 401 ? 401 : error.status === 429 ? 503 : 502)
+      .json({ ok: false, error: error.message || 'X task verification is temporarily unavailable.' });
+  }
+
+  // Keep the original reply-post ownership and parent-post verification.
   const xReply = await verifyXReply(commentUrl);
   if (!xReply.ok) {
     return res.status(xReply.status).json({ ok: false, error: xReply.error });
@@ -229,8 +251,11 @@ module.exports = async function handler(req, res) {
     email,
     wallet_address: walletAddress,
     comment_url: commentUrl,
-    x_follow_self_reported: body.xFollowSelfReported === true,
-    x_like_repost_self_reported: body.xLikeRepostSelfReported === true,
+    x_user_id: xSession.x_user_id,
+    x_username: xSession.x_username,
+    x_follow_verified: true,
+    x_like_verified: true,
+    x_repost_verified: true,
     consent_at: new Date().toISOString()
   };
 
