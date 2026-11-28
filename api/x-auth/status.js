@@ -1,2 +1,31 @@
-const x=require('../../lib/x-oauth');
-module.exports=async function(req,res){res.setHeader('Cache-Control','no-store');if(req.method!=='GET'){res.setHeader('Allow','GET');return res.status(405).json({ok:false});}if(!x.ready())return res.status(503).json({ok:false,error:'X OAuth is not configured.'});try{const s=await x.loadSession(req);if(!s)return res.status(200).json({ok:true,connected:false});const token=await x.accessToken(s),r=await fetch('https://api.x.com/2/users/me?user.fields=id,username',{headers:{Authorization:'Bearer '+token}}),p=await r.json();if(!r.ok||!p.data||p.data.id!==s.x_user_id)return res.status(200).json({ok:true,connected:false});return res.status(200).json({ok:true,connected:true,username:p.data.username});}catch(e){return res.status(200).json({ok:true,connected:false,error:e.message});}};
+const x = require('../../lib/x-oauth');
+
+module.exports = async function (req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    return res.status(405).json({ ok: false });
+  }
+  if (!x.ready()) {
+    return res.status(503).json({ ok: false, error: 'X OAuth is not configured.' });
+  }
+  try {
+    // The encrypted HttpOnly cookie and its Supabase row are the source of
+    // truth. Avoid an extra X API call here: transient API failures must not
+    // make an existing login appear disconnected after a page refresh.
+    const session = await x.loadSession(req);
+    if (!session) return res.status(200).json({ ok: true, connected: false });
+    const cached = await x.cachedVerifications(session);
+    return res.status(200).json({
+      ok: true,
+      connected: true,
+      username: session.x_username,
+      userId: session.x_user_id,
+      verifiedTasks: cached.tasks,
+      commentUrl: cached.commentUrl
+    });
+  } catch (error) {
+    console.error('X OAuth session status failed:', error.message);
+    return res.status(503).json({ ok: false, error: 'Could not load X account status. Please retry shortly.' });
+  }
+};
