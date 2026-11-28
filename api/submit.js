@@ -177,7 +177,8 @@ module.exports = async function handler(req, res) {
     if (!xSession) {
       return res.status(401).json({ ok: false, error: 'Connect your X account and verify all X tasks before submitting.' });
     }
-    xTasks = await xOAuth.verifyTasks(xSession, null, { forceRefresh: true });
+    // Reuse positive evidence while it is fresh; verifyTasks refreshes stale evidence.
+    xTasks = await xOAuth.verifyTasks(xSession);
     if (!xTasks.x || !xTasks.like || !xTasks.repost) {
       return res.status(400).json({ ok: false, error: 'X has not confirmed all required follow, like and repost tasks.' });
     }
@@ -188,7 +189,8 @@ module.exports = async function handler(req, res) {
   }
 
   // Keep the original reply-post ownership and parent-post verification.
-  const xReply = await xOAuth.verifyReply(xSession, commentUrl, { forceRefresh: true });
+  // Reuse fresh reply evidence too; stale or missing evidence is checked live.
+  const xReply = await xOAuth.verifyReply(xSession, commentUrl);
   if (!xReply.ok) {
     return res.status(xReply.status).json({ ok: false, error: xReply.error });
   }
