@@ -316,7 +316,7 @@
     fetch('/api/x-auth/verify', {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ task: task.apiTask, forceRefresh: true })
+      body: JSON.stringify({ task: task.apiTask })
     }).then(function (response) {
       return response.text().then(function (raw) {
         var data;
