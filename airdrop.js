@@ -9,11 +9,14 @@
   var X_ACCOUNT = 'Vibez_coin';
   var POST_ID = '2125564862365364671';
   var POST_URL = 'https://x.com/' + X_ACCOUNT + '/status/' + POST_ID;
+  var X_LIKE_URL = 'https://x.com/intent/like?tweet_id=' + POST_ID;
+  var X_RETWEET_URL = 'https://x.com/intent/retweet?tweet_id=' + POST_ID;
+  var X_REPLY_URL = 'https://x.com/intent/tweet?in_reply_to=' + POST_ID;
   var TASKS = [
     { id: 'x', type: 'xapi', apiTask: 'x', icon: 'fa-brands fa-x-twitter', title: 'Follow us on X', desc: 'Connect your X account. Vibez checks your follow through the X API.', links: [{ label: 'Open @' + X_ACCOUNT, url: 'https://x.com/' + X_ACCOUNT, icon: 'fa-brands fa-x-twitter' }] },
-    { id: 'like', type: 'xapi', apiTask: 'like', icon: 'fa-solid fa-heart', title: 'Like the launch post', desc: 'Like the official Vibez launch post. We verify the like through the X API.', links: [{ label: 'Open launch post', url: POST_URL, icon: 'fa-brands fa-x-twitter' }] },
-    { id: 'repost', type: 'xapi', apiTask: 'repost', icon: 'fa-solid fa-retweet', title: 'Repost the launch post', desc: 'Repost the official Vibez launch post. We verify the repost through the X API.', links: [{ label: 'Open launch post', url: POST_URL, icon: 'fa-solid fa-retweet' }] },
-    { id: 'comment', type: 'xlink', icon: 'fa-solid fa-comment', title: 'Comment', desc: 'Comment on our launch post, then paste the link to your comment.', postUrl: POST_URL, placeholder: 'https://x.com/yourname/status/…' },
+    { id: 'like', type: 'xapi', apiTask: 'like', icon: 'fa-solid fa-heart', title: 'Like the launch post', desc: 'Like the official Vibez launch post. We verify the like through the X API.', links: [{ label: 'Like', url: X_LIKE_URL, icon: 'fa-solid fa-heart' }] },
+    { id: 'repost', type: 'xapi', apiTask: 'repost', icon: 'fa-solid fa-retweet', title: 'Repost the launch post', desc: 'Repost the official Vibez launch post. We verify the repost through the X API.', links: [{ label: 'Retweet', url: X_RETWEET_URL, icon: 'fa-solid fa-retweet' }] },
+    { id: 'comment', type: 'xlink', icon: 'fa-solid fa-comment', title: 'Comment', desc: 'Comment on our launch post, then paste the link to your comment.', postUrl: X_REPLY_URL, placeholder: 'https://x.com/yourname/status/…' },
     { id: 'tg', type: 'telegram', icon: 'fa-brands fa-telegram', title: 'Join our Telegram', desc: 'Join the community channel. Membership is checked securely.', links: [{ label: 'Open Telegram', url: 'https://t.me/vibecoinonsoll', icon: 'fa-brands fa-telegram' }] },
     { id: 'email', type: 'email', icon: 'fa-solid fa-envelope', title: 'Drop your email', desc: 'Used for airdrop updates and announcements.', placeholder: 'you@example.com' },
     { id: 'wallet', type: 'address', icon: 'fa-solid fa-wallet', title: 'Submit your Solana address', desc: 'The public wallet address that will receive your share.', placeholder: 'Your Solana wallet address' }
@@ -154,7 +157,7 @@
         html += '<div class="tk-actions"><button class="tk-btn success" type="button" disabled><i class="fa-solid fa-circle-check"></i> Verified</button></div>';
         html += '<div class="tk-form"><input class="tk-input" type="text" value="' + (entry.value || '') + '" readonly aria-label="Verified comment link"><button class="tk-btn" type="button" data-action="edit"><i class="fa-solid fa-pen"></i> Edit</button></div>';
       } else {
-        html += '<div class="tk-actions"><a class="tk-btn primary" href="' + task.postUrl + '" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-x-twitter"></i> Open post to comment</a></div>';
+        html += '<div class="tk-actions"><a class="tk-btn primary" href="' + task.postUrl + '" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-x-twitter"></i > Comment</a></div>';
         html += '<div class="tk-form"><input class="tk-input" type="url" placeholder="' + task.placeholder + '" aria-label="Link to your X comment" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" value="' + (drafts[task.id] || entry.value || '') + '"><button class="tk-btn primary" type="button" data-action="verify-comment"><i class="fa-solid fa-shield-halved"></i> Verify</button></div>';
       }
     } else {
