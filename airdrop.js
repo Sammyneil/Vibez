@@ -277,10 +277,8 @@
       render();
       if (xConnected) autoCheckXTasks();
     }).catch(function () {
-      xConnected = false;
-      xUserId = '';
-      xUsername = '';
-      clearXProgress();
+      // A transient status/storage failure is not proof that the OAuth session
+      // was disconnected. Keep the last known participant state intact.
       render();
     });
   }
