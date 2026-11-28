@@ -15,7 +15,14 @@ module.exports = async function (req, res) {
     // make an existing login appear disconnected after a page refresh.
     const session = await x.loadSession(req);
     if (!session) return res.status(200).json({ ok: true, connected: false });
-    return res.status(200).json({ ok: true, connected: true, username: session.x_username });
+    const cached = await x.cachedVerifications(session);
+    return res.status(200).json({
+      ok: true,
+      connected: true,
+      username: session.x_username,
+      verifiedTasks: cached.tasks,
+      commentUrl: cached.commentUrl
+    });
   } catch (error) {
     console.error('X OAuth session status failed:', error.message);
     return res.status(200).json({ ok: true, connected: false });
