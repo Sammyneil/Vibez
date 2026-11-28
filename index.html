@@ -159,7 +159,13 @@ h1 span{text-shadow:none}
 
 /* ===== AIRDROP TASKS ===== */
 .tk-wrap{max-width:820px;margin:0 auto}
-.tk-panel{background:var(--card);border:2px solid var(--ink);border-radius:30px;padding:1.4rem;box-shadow:8px 8px 0 var(--ink)}
+ .tk-panel{background:var(--card);border:2px solid var(--ink);border-radius:30px;padding:1.4rem;box-shadow:8px 8px 0 var(--ink)}
+.tk-x-account{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:0 0 1rem;padding:1rem 1.1rem;background:#f2fbff;border:2px solid var(--cyan-d);border-radius:16px}
+.tk-x-account[hidden]{display:none}
+.tk-x-account-info{display:flex;align-items:center;gap:.7rem;min-width:0;font-weight:700;overflow-wrap:anywhere}
+.tk-x-account-info i{color:var(--cyan-d);font-size:1.2rem}
+.tk-x-account .tk-btn{flex-shrink:0}
+.tk-x-account-msg{flex-basis:100%;margin:0;color:var(--ink2);font-size:.8rem}
 @media(min-width:640px){.tk-panel{padding:2.25rem}}
 .tk-progress{margin-bottom:1.6rem}
 .tk-prog-top{display:flex;justify-content:space-between;font-size:.85rem;font-weight:700;color:var(--ink2);margin-bottom:.6rem}
@@ -432,6 +438,11 @@ footer::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;back
           <div class="tk-progress">
             <div class="tk-prog-top"><span>Your progress</span><span><b id="tk-count">0</b> / <span id="tk-total">7</span> complete</span></div>
             <div class="tk-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="tk-bar"><span id="tk-fill"></span></div>
+          </div>
+          <div class="tk-x-account" id="tk-x-account" hidden>
+            <div class="tk-x-account-info"><i class="fa-brands fa-x-twitter" aria-hidden="true"></i><span>Connected account: <strong id="tk-x-account-name"></strong></span></div>
+            <button class="tk-btn" id="tk-x-disconnect" type="button"><i class="fa-solid fa-link-slash"></i> Disconnect</button>
+            <p class="tk-x-account-msg" id="tk-x-account-msg" role="status" aria-live="polite"></p>
           </div>
           <div class="tk-list" id="tk-list"></div>
           <div class="tk-final" id="tk-final" hidden>
