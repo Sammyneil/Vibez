@@ -241,6 +241,14 @@
     fetch('/api/x-auth/status', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (data) {
       xConnected = !!(data && data.connected);
       xUsername = xConnected ? String(data.username || '') : '';
+      if (xConnected && data.verifiedTasks) {
+        ['x', 'like', 'repost'].forEach(function (id) {
+          if (data.verifiedTasks[id] === true) state[id] = { verified: true };
+        });
+      }
+      if (xConnected && typeof data.commentUrl === 'string' && data.commentUrl) {
+        state.comment = { value: data.commentUrl, verified: true };
+      }
       render();
     }).catch(function () { xConnected = false; render(); });
   }
