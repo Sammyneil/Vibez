@@ -17,7 +17,12 @@ module.exports = async function (req, res) {
   try {
     raw = x.getCookie(req, 'vibez_x_oauth_state');
   } catch {
-    return fail('Invalid X login session.');
+    console.warn('X OAuth callback rejected state cookie:', 'cookie_decode_failed');
+    return fail('X login cookie could not be read. Restart Connect X.');
+  }
+  if (!raw) {
+    console.warn('X OAuth callback rejected state cookie:', 'cookie_missing');
+    return fail('X login cookie was not returned by your browser. Restart Connect X.');
   }
 
   res.setHeader(
@@ -46,7 +51,8 @@ module.exports = async function (req, res) {
     providedBytes.length !== expectedBytes.length ||
     !crypto.timingSafeEqual(providedBytes, expectedBytes)
   ) {
-    return fail('X login session expired. Connect again.');
+    console.warn('X OAuth callback rejected state cookie:', 'signature_mismatch');
+    return fail('X login session could not be validated. Restart Connect X.');
   }
 
   let statePayload;
@@ -68,15 +74,26 @@ module.exports = async function (req, res) {
     now - statePayload.createdAt <= 600000 &&
     now >= statePayload.createdAt - 30000;
 
-  if (
-    !validStatePayload ||
-    typeof code !== 'string' ||
-    code.length === 0 ||
-    code.length > 4096 ||
-    typeof returnedState !== 'string' ||
-    returnedState !== statePayload.state
-  ) {
-    return fail('X login session expired or did not match.');
+  if (!validStatePayload) {
+    const reason = !statePayload || typeof statePayload !== 'object'
+      ? 'payload_invalid'
+      : !Number.isFinite(statePayload.createdAt)
+        ? 'created_at_invalid'
+        : now - statePayload.createdAt > 600000
+          ? 'state_expired'
+          : now < statePayload.createdAt - 30000
+            ? 'state_from_future'
+            : 'state_payload_fields_invalid';
+    console.warn('X OAuth callback rejected state payload:', reason);
+    return fail('X login session expired or is invalid. Restart Connect X.');
+  }
+  if (typeof code !== 'string' || code.length === 0 || code.length > 4096) {
+    console.warn('X OAuth callback rejected authorization code:', 'code_missing_or_invalid');
+    return fail('X did not return a valid authorization code. Restart Connect X.');
+  }
+  if (typeof returnedState !== 'string' || returnedState !== statePayload.state) {
+    console.warn('X OAuth callback rejected OAuth state:', 'state_mismatch');
+    return fail('X login state did not match. Restart Connect X.');
   }
 
   try {
