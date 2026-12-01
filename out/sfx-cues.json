@@ -1,0 +1,382 @@
+[
+  {
+    "id": "hook_drop",
+    "kind": "bass_drop",
+    "src": "generated://bass_drop",
+    "frame": 0,
+    "volume": 0.9,
+    "playbackRate": 1,
+    "timecode": "00:00:00",
+    "seconds": 0
+  },
+  {
+    "id": "hook_hit_a",
+    "kind": "key_impact",
+    "src": "generated://key_impact",
+    "frame": 15,
+    "volume": 0.72,
+    "playbackRate": 1,
+    "timecode": "00:00:15",
+    "seconds": 0.25
+  },
+  {
+    "id": "hook_hit_b",
+    "kind": "key_impact",
+    "src": "generated://key_impact",
+    "frame": 45,
+    "volume": 0.78,
+    "playbackRate": 1,
+    "timecode": "00:00:45",
+    "seconds": 0.75
+  },
+  {
+    "id": "hook_stamp",
+    "kind": "stamp_thud",
+    "src": "generated://stamp_thud",
+    "frame": 75,
+    "volume": 0.95,
+    "playbackRate": 1,
+    "timecode": "00:01:15",
+    "seconds": 1.25
+  },
+  {
+    "id": "problem_sweep",
+    "kind": "whoosh",
+    "src": "generated://whoosh",
+    "frame": 228,
+    "volume": 0.65,
+    "playbackRate": 1,
+    "timecode": "00:03:48",
+    "seconds": 3.8
+  },
+  {
+    "id": "problem_pop_a",
+    "kind": "ui_pop",
+    "src": "generated://ui_pop",
+    "frame": 288,
+    "volume": 0.62,
+    "playbackRate": 1,
+    "timecode": "00:04:48",
+    "seconds": 4.8
+  },
+  {
+    "id": "problem_pop_b",
+    "kind": "ui_pop",
+    "src": "generated://ui_pop",
+    "frame": 311,
+    "volume": 0.68,
+    "playbackRate": 1,
+    "timecode": "00:05:11",
+    "seconds": 5.183
+  },
+  {
+    "id": "problem_pop_c",
+    "kind": "ui_pop",
+    "src": "generated://ui_pop",
+    "frame": 333,
+    "volume": 0.72,
+    "playbackRate": 1,
+    "timecode": "00:05:33",
+    "seconds": 5.55
+  },
+  {
+    "id": "proof_sweep",
+    "kind": "whoosh",
+    "src": "generated://whoosh",
+    "frame": 444,
+    "volume": 0.7,
+    "playbackRate": 1,
+    "timecode": "00:07:24",
+    "seconds": 7.4
+  },
+  {
+    "id": "supply_count_679",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 679,
+    "volume": 0.22,
+    "playbackRate": 0.9414035087719298,
+    "timecode": "00:11:19",
+    "seconds": 11.317
+  },
+  {
+    "id": "supply_count_685",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 685,
+    "volume": 0.22,
+    "playbackRate": 0.9498245614035087,
+    "timecode": "00:11:25",
+    "seconds": 11.417
+  },
+  {
+    "id": "supply_count_691",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 691,
+    "volume": 0.22,
+    "playbackRate": 0.9582456140350877,
+    "timecode": "00:11:31",
+    "seconds": 11.517
+  },
+  {
+    "id": "supply_count_697",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 697,
+    "volume": 0.22,
+    "playbackRate": 0.9666666666666666,
+    "timecode": "00:11:37",
+    "seconds": 11.617
+  },
+  {
+    "id": "supply_count_703",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 703,
+    "volume": 0.22,
+    "playbackRate": 0.9750877192982456,
+    "timecode": "00:11:43",
+    "seconds": 11.717
+  },
+  {
+    "id": "supply_count_709",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 709,
+    "volume": 0.22,
+    "playbackRate": 0.9835087719298246,
+    "timecode": "00:11:49",
+    "seconds": 11.817
+  },
+  {
+    "id": "supply_count_715",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 715,
+    "volume": 0.22,
+    "playbackRate": 0.9919298245614034,
+    "timecode": "00:11:55",
+    "seconds": 11.917
+  },
+  {
+    "id": "turn_flip",
+    "kind": "card_flip",
+    "src": "generated://card_flip",
+    "frame": 720,
+    "volume": 0.82,
+    "playbackRate": 1,
+    "timecode": "00:12:00",
+    "seconds": 12
+  },
+  {
+    "id": "supply_count_721",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 721,
+    "volume": 0.22,
+    "playbackRate": 1.0003508771929823,
+    "timecode": "00:12:01",
+    "seconds": 12.017
+  },
+  {
+    "id": "supply_count_727",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 727,
+    "volume": 0.22,
+    "playbackRate": 1.0087719298245614,
+    "timecode": "00:12:07",
+    "seconds": 12.117
+  },
+  {
+    "id": "supply_count_733",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 733,
+    "volume": 0.22,
+    "playbackRate": 1.0171929824561403,
+    "timecode": "00:12:13",
+    "seconds": 12.217
+  },
+  {
+    "id": "turn_resolve",
+    "kind": "chord_resolve",
+    "src": "generated://chord_resolve",
+    "frame": 735,
+    "volume": 0.75,
+    "playbackRate": 1,
+    "timecode": "00:12:15",
+    "seconds": 12.25
+  },
+  {
+    "id": "supply_count_739",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 739,
+    "volume": 0.22,
+    "playbackRate": 1.0256140350877192,
+    "timecode": "00:12:19",
+    "seconds": 12.317
+  },
+  {
+    "id": "supply_count_745",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 745,
+    "volume": 0.22,
+    "playbackRate": 1.0340350877192983,
+    "timecode": "00:12:25",
+    "seconds": 12.417
+  },
+  {
+    "id": "supply_count_751",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 751,
+    "volume": 0.22,
+    "playbackRate": 1.0424561403508772,
+    "timecode": "00:12:31",
+    "seconds": 12.517
+  },
+  {
+    "id": "supply_count_757",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 757,
+    "volume": 0.22,
+    "playbackRate": 1.050877192982456,
+    "timecode": "00:12:37",
+    "seconds": 12.617
+  },
+  {
+    "id": "supply_count_763",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 763,
+    "volume": 0.22,
+    "playbackRate": 1.059298245614035,
+    "timecode": "00:12:43",
+    "seconds": 12.717
+  },
+  {
+    "id": "supply_count_769",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 769,
+    "volume": 0.22,
+    "playbackRate": 1.067719298245614,
+    "timecode": "00:12:49",
+    "seconds": 12.817
+  },
+  {
+    "id": "supply_count_775",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 775,
+    "volume": 0.22,
+    "playbackRate": 1.076140350877193,
+    "timecode": "00:12:55",
+    "seconds": 12.917
+  },
+  {
+    "id": "supply_count_781",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 781,
+    "volume": 0.22,
+    "playbackRate": 1.0845614035087718,
+    "timecode": "00:13:01",
+    "seconds": 13.017
+  },
+  {
+    "id": "supply_count_787",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 787,
+    "volume": 0.22,
+    "playbackRate": 1.092982456140351,
+    "timecode": "00:13:07",
+    "seconds": 13.117
+  },
+  {
+    "id": "close_sweep",
+    "kind": "whoosh",
+    "src": "generated://whoosh",
+    "frame": 888,
+    "volume": 0.72,
+    "playbackRate": 1,
+    "timecode": "00:14:48",
+    "seconds": 14.8
+  },
+  {
+    "id": "close_stamp",
+    "kind": "stamp_thud",
+    "src": "generated://stamp_thud",
+    "frame": 1098,
+    "volume": 0.92,
+    "playbackRate": 1,
+    "timecode": "00:18:18",
+    "seconds": 18.3
+  },
+  {
+    "id": "roadmap_trace",
+    "kind": "whoosh",
+    "src": "generated://whoosh",
+    "frame": 1164,
+    "volume": 0.62,
+    "playbackRate": 1,
+    "timecode": "00:19:24",
+    "seconds": 19.4
+  },
+  {
+    "id": "roadmap_mark_1",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 1194,
+    "volume": 0.34,
+    "playbackRate": 1,
+    "timecode": "00:19:54",
+    "seconds": 19.9
+  },
+  {
+    "id": "roadmap_mark_2",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 1217,
+    "volume": 0.34,
+    "playbackRate": 1,
+    "timecode": "00:20:17",
+    "seconds": 20.283
+  },
+  {
+    "id": "roadmap_mark_3",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 1239,
+    "volume": 0.34,
+    "playbackRate": 1,
+    "timecode": "00:20:39",
+    "seconds": 20.65
+  },
+  {
+    "id": "roadmap_mark_4",
+    "kind": "counter_tick",
+    "src": "generated://counter_tick",
+    "frame": 1262,
+    "volume": 0.34,
+    "playbackRate": 1,
+    "timecode": "00:21:02",
+    "seconds": 21.033
+  },
+  {
+    "id": "roadmap_cta",
+    "kind": "key_impact",
+    "src": "generated://key_impact",
+    "frame": 1314,
+    "volume": 0.75,
+    "playbackRate": 1,
+    "timecode": "00:21:54",
+    "seconds": 21.9
+  }
+]
