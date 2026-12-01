@@ -9,7 +9,7 @@
   var EP = 'cubic-bezier(.34,1.56,.64,1)';
 
   var st = document.createElement('style');
-  st.textContent = \`
+  st.textContent = `
 #reel{max-width:1100px}
 .rl-wrap{position:relative;perspective:1500px;border:2px solid #0b0b12;border-radius:28px;overflow:hidden;background:#07070c;box-shadow:8px 8px 0 #ff2fa6;height:clamp(470px,64vw,580px);touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .rl-world{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
@@ -73,7 +73,7 @@
 .rl-cta{display:inline-flex;align-items:center;gap:.5rem;font:700 1rem 'Outfit',sans-serif;color:#fff;background:linear-gradient(120deg,#5b21ff,#e0208f);padding:.9rem 1.6rem;border-radius:14px;box-shadow:0 8px 28px rgba(224,32,143,.5);text-decoration:none}
 .rl-note{font:500 .65rem ui-monospace,Menlo,monospace;color:#b9b1d6;letter-spacing:.08em;text-align:center}
 .rl-sp{display:flex;justify-content:center;border:2px solid #0b0b12;border-radius:28px;padding:28px 18px;box-shadow:8px 8px 0 #ff2fa6}
-\`;
+`;
   document.head.appendChild(st);
 
   function mk(cls, html, parent, css) {
