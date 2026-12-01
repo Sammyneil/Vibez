@@ -24,6 +24,7 @@
 .rl-top{position:absolute;top:14px;left:18px;right:14px;display:flex;justify-content:space-between;align-items:center}
 .rl-ctl{display:flex;align-items:center;gap:10px}
 .rl-pause{pointer-events:auto;cursor:pointer;width:30px;height:30px;border-radius:50%;border:1.5px solid #fff;background:none;color:#fff;font-size:.6rem;display:flex;align-items:center;justify-content:center}
+.rl-sound{pointer-events:auto;cursor:pointer;border:1px solid rgba(255,255,255,.65);border-radius:999px;background:rgba(0,0,0,.28);color:#fff;padding:6px 9px;font:700 .58rem ui-monospace,Menlo,monospace;letter-spacing:.08em}
 .rl-bar{position:absolute;left:18px;right:18px;bottom:6px;display:flex;gap:6px}
 .rl-seg{pointer-events:auto;position:relative;flex:1;height:24px;background:none;border:0;padding:0;cursor:pointer}
 .rl-seg::before{content:"";position:absolute;left:0;right:0;top:10px;height:4px;border-radius:4px;background:rgba(255,255,255,.35)}
@@ -97,6 +98,55 @@
   var timers = [];
   function T(ms, fn) { timers.push(setTimeout(fn, ms)); }
   function clearT() { timers.forEach(clearTimeout); timers = []; }
+
+  // ---- node-bound sound effects + scene-relative beat scheduler ----
+  // Browsers require a user gesture before audio can play; SFX starts muted.
+  var sfxEnabled = false, audioCtx = null, noiseBuffer = null;
+  function initAudio() {
+    if (audioCtx) return audioCtx;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = new AC();
+    var length = Math.max(1, Math.floor(audioCtx.sampleRate * 0.28));
+    noiseBuffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
+    var data = noiseBuffer.getChannelData(0);
+    for (var i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    return audioCtx;
+  }
+  function playSfx(kind) {
+    if (!sfxEnabled) return;
+    var ctx = initAudio();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    var now = ctx.currentTime, gain = ctx.createGain();
+    gain.connect(ctx.destination);
+    if (kind === 'whoosh') {
+      var src = ctx.createBufferSource(), filter = ctx.createBiquadFilter();
+      src.buffer = noiseBuffer; filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(420, now); filter.frequency.exponentialRampToValueAtTime(2600, now + 0.19);
+      gain.gain.setValueAtTime(0.0001, now); gain.gain.linearRampToValueAtTime(0.075, now + 0.055); gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+      src.connect(filter); filter.connect(gain); src.start(now); src.stop(now + 0.26);
+    } else {
+      var osc = ctx.createOscillator();
+      osc.type = kind === 'tick' ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(kind === 'tick' ? 1480 : 980, now);
+      osc.frequency.exponentialRampToValueAtTime(kind === 'tick' ? 760 : 360, now + (kind === 'tick' ? 0.035 : 0.065));
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(kind === 'tick' ? 0.035 : 0.06, now + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + (kind === 'tick' ? 0.045 : 0.085));
+      osc.connect(gain); osc.start(now); osc.stop(now + 0.09);
+    }
+    gain.addEventListener('ended', function () { gain.disconnect(); }, { once: true });
+  }
+  function sfxNode(node, kind, atMs) {
+    if (!node) return node;
+    node.setAttribute('data-rl-sfx', kind || 'click');
+    if (typeof atMs === 'number') T(atMs, function () { if (node.isConnected) playSfx(kind || 'click'); });
+    return node;
+  }
+  function beat(atMs, kind, node) {
+    T(atMs, function () { if (!node || node.isConnected) playSfx(kind); });
+  }
   function typeText(node, text, speed, done) {
     var i = 0;
     (function step() {
@@ -112,6 +162,8 @@
       var p = Math.min((ts - t0) / ms, 1);
       var e = p >= 1 ? 1 : 1 - Math.pow(2, -10 * p);
       node.textContent = Math.round(from + (to - from) * e).toLocaleString('en-US');
+      var tickBucket = Math.min(12, Math.floor(p * 12));
+      if (tickBucket !== node._rlTickBucket) { node._rlTickBucket = tickBucket; playSfx('tick'); }
       if (p < 1) requestAnimationFrame(f);
     });
   }
@@ -131,12 +183,25 @@
     return;
   }
 
-  band.innerHTML = head + '<div class="rl-wrap" role="region" aria-label="$VIBEZ animated tour"><div class="rl-world" aria-hidden="true"></div><div class="rl-hud"><div class="rl-top"><span>$VIBEZ · REEL</span><span class="rl-ctl"><span><b class="rl-n">01</b> / 06</span><button type="button" class="rl-pause" aria-label="Pause tour">❚❚</button></span></div><div class="rl-bar"></div></div></div></section>';
+  band.innerHTML = head + '<div class="rl-wrap" role="region" aria-label="$VIBEZ animated tour"><div class="rl-world" aria-hidden="true"></div><div class="rl-hud"><div class="rl-top"><span>$VIBEZ · REEL</span><span class="rl-ctl"><span><b class="rl-n">01</b> / 06</span><button type="button" class="rl-sound" aria-label="Enable sound effects" aria-pressed="false">SFX OFF</button><button type="button" class="rl-pause" aria-label="Pause tour">❚❚</button></span></div><div class="rl-bar"></div></div></div></section>';
   var wrap = band.querySelector('.rl-wrap');
   var world = band.querySelector('.rl-world');
   var barEl = band.querySelector('.rl-bar');
   var numEl = band.querySelector('.rl-n');
   var pauseBtn = band.querySelector('.rl-pause');
+  var soundBtn = band.querySelector('.rl-sound');
+  soundBtn.addEventListener('click', function () {
+    sfxEnabled = !sfxEnabled;
+    if (sfxEnabled) { initAudio(); if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); }
+    soundBtn.textContent = sfxEnabled ? 'SFX ON' : 'SFX OFF';
+    soundBtn.setAttribute('aria-pressed', String(sfxEnabled));
+    soundBtn.setAttribute('aria-label', sfxEnabled ? 'Disable sound effects' : 'Enable sound effects');
+    if (sfxEnabled) playSfx('click');
+  });
+  wrap.addEventListener('click', function (e) {
+    var target = e.target && e.target.closest ? e.target.closest('[data-rl-sfx]') : null;
+    if (target && wrap.contains(target)) playSfx(target.getAttribute('data-rl-sfx'));
+  });
 
   function scene1(s) {
     s.classList.add('s-dark');
@@ -147,10 +212,11 @@
       fx(chip, [{ transform: 'translate3d(0,40px,0) rotateX(70deg)', opacity: 0 }, { transform: 'none', opacity: 0.9 }], 1200, EO, 300 + i * 120);
     });
     var col = layer(s, 0);
-    var term = mk('rl-term', '<div class="rl-dots"><i></i><i></i><i></i></div><div class="rl-l1 rl-caret"></div><div class="rl-l2"></div>', col);
+    var term = sfxNode(mk('rl-term', '<div class="rl-dots"><i></i><i></i><i></i></div><div class="rl-l1 rl-caret"></div><div class="rl-l2"></div>', col), 'click');
     fx(term, [{ transform: 'translateZ(-300px) rotateX(40deg) translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1100, EO);
     var l1 = term.querySelector('.rl-l1');
     var l2 = term.querySelector('.rl-l2');
+    beat(380, 'tick', l1);
     T(380, function () {
       typeText(l1, '>>> vibez.init(chain="solana")', 26, function () {
         l1.classList.remove('rl-caret'); l2.classList.add('rl-caret');
@@ -158,25 +224,28 @@
       });
     });
     var big = layer(s, 110);
-    var title = mk('rl-big', '<span class="rl-gl-t">VIBEZ INITIATED</span>', big);
+    var title = sfxNode(mk('rl-big', '<span class="rl-gl-t">VIBEZ INITIATED</span>', big), 'click');
     fx(title, [{ opacity: 0, transform: 'scale(1.8) translateZ(60px)' }, { opacity: 1, transform: 'none' }], 900, EO, 2300);
+    beat(2300, 'whoosh', title);
     T(2300, function () { title.firstChild.classList.add('rl-gl'); });
   }
 
   function scene2(s) {
     s.classList.add('s-orange');
-    var a = layer(s, 0), ext = mk('rl-ext', null, a);
+    var a = layer(s, 0), ext = sfxNode(mk('rl-ext', null, a), 'click');
     for (var i = 10; i >= 1; i--) mk('rl-lay', 'VIBEZ', ext, 'transform:translateZ(' + (-i * 4) + 'px);color:' + (i % 2 ? '#2b0a8a' : '#3a10b8'));
     mk('rl-lay rl-front', 'VIBEZ', ext);
     fx(ext, [{ transform: 'rotateY(-85deg) rotateX(28deg) scale(.45)', opacity: 0 }, { transform: 'rotateY(-12deg) rotateX(6deg) scale(1)', opacity: 1 }], 1500, EO);
     fx(ext, [{ transform: 'rotateY(-12deg) rotateX(6deg) scale(1)' }, { transform: 'rotateY(11deg) rotateX(-3deg) scale(1)' }], 2800, 'ease-in-out', 1500, { fill: 'forwards', iterations: Infinity, direction: 'alternate' });
-    var pill = mk('rl-pill', 'No promises, just vibez.', layer(s, 90));
+    var pill = sfxNode(mk('rl-pill', 'No promises, just vibez.', layer(s, 90)), 'click');
+    beat(900, 'click', pill);
     fx(pill, [{ transform: 'translateY(-70px) rotateX(75deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1100, EP, 900);
     for (var n = 0; n < 18; n++) {
       var ang = Math.random() * Math.PI * 2, r = 130 + Math.random() * 230;
       var x = Math.cos(ang) * r * 1.35, y = Math.sin(ang) * r * 0.8, z = -260 + Math.random() * 520;
       var zz = mk('rl-z', null, s, 'position:absolute;left:50%;top:50%;--z:' + z + 'px');
       var burst = mk('rl-a', null, zz), idle = mk('rl-a', null, burst);
+      if (n === 0) beat(200, 'whoosh', burst);
       mk('rl-sh k' + (n % 4), null, idle, '--s:' + (10 + Math.random() * 16).toFixed(0) + 'px');
       fx(burst, [{ transform: 'translate3d(0,0,0) scale(0) rotate(0deg)' }, { transform: 'translate3d(' + x.toFixed(0) + 'px,' + y.toFixed(0) + 'px,0) scale(1) rotate(' + (Math.random() * 360).toFixed(0) + 'deg)' }], 1300, EO, 200 + n * 25);
       fx(idle, [{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(0,-14px,0) rotate(18deg)' }], 2200 + Math.random() * 1500, 'ease-in-out', 0, { iterations: Infinity, direction: 'alternate' });
@@ -187,11 +256,13 @@
     s.classList.add('s-white');
     var W = [['Memes.', 'g1', 'translate3d(-460px,0,-240px) rotateY(70deg)', 0, 0], ['Fun.', 'g2', 'translate3d(460px,0,-240px) rotateY(-70deg)', 240, 60], ['Utility.', 'g3', 'translate3d(0,160px,-300px) rotateX(-80deg)', 480, 120]];
     W.forEach(function (w) {
-      var a = layer(s, Number(w[4])), d = mk('rl-word ' + w[1], String(w[0]), a);
+      var a = layer(s, Number(w[4])), d = sfxNode(mk('rl-word ' + w[1], String(w[0]), a), 'click');
+      if (Number(w[3]) > 0) beat(Number(w[3]), 'whoosh', d);
       fx(d, [{ transform: String(w[2]), opacity: 0 }, { transform: 'none', opacity: 1 }], 1200, EO, Number(w[3]));
     });
     var u = layer(s, 90, 'margin-top:-14px');
     u.innerHTML = '<svg width="min(70vw,340px)" viewBox="0 0 320 20" style="display:block;width:min(70vw,340px);overflow:visible"><path d="M4 12 C70 2 150 20 316 6" fill="none" stroke="#ff2fa6" stroke-width="7" stroke-linecap="round" pathLength="1" stroke-dasharray="1"/></svg>';
+    beat(1400, 'whoosh', u);
     fx(u.querySelector('path'), [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 900, EO, 1400);
     var cap = mk('rl-cap', '', layer(s, 40));
     T(1900, function () { typeText(cap, '// zero tax. zero promises. all vibes.', 24); });
@@ -203,7 +274,8 @@
     var C = [['fa-coins', 'Total supply'], ['fa-percent', 'Buy / sell tax'], ['fa-fire', 'Liquidity'], ['fa-shield-cat', 'Mint authority']];
     C.forEach(function (c, i) {
       var z = mk('rl-z', null, g, '--z:' + (30 + i * 22) + 'px');
-      var card = mk('rl-card', '<i class="fa-solid ' + c[0] + '"></i><span class="rl-lab">' + c[1] + '</span><b class="rl-val"></b>', z);
+      var card = sfxNode(mk('rl-card', '<i class="fa-solid ' + c[0] + '"></i><span class="rl-lab">' + c[1] + '</span><b class="rl-val"></b>', z), 'click');
+      if (i > 0) beat(i * 140, 'click', card);
       var v = card.querySelector('.rl-val');
       fx(card, [{ transform: 'rotateX(-100deg) translateY(70px) translateZ(-200px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1100, EO, i * 140);
       if (i === 0) { v.textContent = '0'; T(300, function () { count(v, 0, 1000000000, 1900); }); }
@@ -216,15 +288,17 @@
     var row = mk('rl-row', null, layer(s, 0));
     var side = mk('rl-side', '<b>the airdrop<br>is simple.</b><span>6 tasks · 1 wallet · 0 promises</span>', row);
     fx(side, [{ transform: 'translateX(-70px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1200, EO, 200);
-    var phone = mk('rl-phone', '<div class="rl-ph-h"><i></i>$VIBEZ · online</div>', row);
+    var phone = sfxNode(mk('rl-phone', '<div class="rl-ph-h"><i></i>$VIBEZ · online</div>', row), 'click');
     fx(phone, [{ transform: 'rotateY(85deg) rotateX(10deg) translateY(80px)', opacity: 0 }, { transform: 'rotateY(-16deg) rotateX(5deg)', opacity: 1 }], 1500, EO);
     fx(phone, [{ transform: 'rotateY(-16deg) rotateX(5deg)' }, { transform: 'rotateY(-4deg) rotateX(2deg)' }], 2600, 'ease-in-out', 1500, { fill: 'forwards', iterations: Infinity, direction: 'alternate' });
     var msgs = mk('rl-msgs', null, phone);
     [['gm 👋 wen airdrop?', '', 1100], ['finish the 6 tasks 🪂', ' me', 1800], ['and then?', '', 2400], ['wallet in. vibes on. ✅', ' me', 2900]].forEach(function (m) {
-      var a = layer(msgs, 36, m[1] ? 'align-self:flex-end' : 'align-self:flex-start'), b = mk('rl-b' + m[1], String(m[0]), a);
+      var a = layer(msgs, 36, m[1] ? 'align-self:flex-end' : 'align-self:flex-start'), b = sfxNode(mk('rl-b' + m[1], String(m[0]), a), 'click');
+      beat(Number(m[2]), 'click', b);
       fx(b, [{ transform: 'translateY(26px) scale(.55)', opacity: 0 }, { transform: 'none', opacity: 1 }], 800, EP, Number(m[2]));
     });
-    var stamp = mk('rl-stamp', 'ELIGIBLE', layer(phone, 80, 'position:absolute;right:-22px;bottom:60px'));
+    var stamp = sfxNode(mk('rl-stamp', 'ELIGIBLE', layer(phone, 80, 'position:absolute;right:-22px;bottom:60px')), 'click');
+    beat(3500, 'whoosh', stamp);
     fx(stamp, [{ transform: 'scale(2.8) rotate(-32deg)', opacity: 0 }, { transform: 'scale(1) rotate(-12deg)', opacity: 1 }], 700, EP, 3500);
   }
 
@@ -235,14 +309,15 @@
     host6.innerHTML = '<svg class="rl-chart" viewBox="0 0 600 250" fill="none"><defs><linearGradient id="rlG" x1="0" x2="1"><stop offset="0" stop-color="#ff6a00"/><stop offset=".4" stop-color="#ff2fa6"/><stop offset=".75" stop-color="#7b2cff"/><stop offset="1" stop-color="#00c2ff"/></linearGradient></defs><path d="M0 50H600M0 110H600M0 170H600M0 230H600" stroke="rgba(255,255,255,.14)"/><path class="rl-line" d="M10 228 C90 222 120 196 190 188 S270 168 310 138 S410 122 450 84 S540 30 590 14" stroke="url(#rlG)" stroke-width="6" stroke-linecap="round"/></svg>';
     var svg = host6.querySelector('svg'), line = host6.querySelector('.rl-line'), len = line.getTotalLength();
     line.setAttribute('pathLength', '1'); line.style.strokeDasharray = '1';
+    beat(250, 'whoosh', line);
     fx(line, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 1900, EO, 250);
     [0.14, 0.42, 0.7, 0.985].forEach(function (f, i) {
       var p = line.getPointAtLength(len * f), g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       g.style.transformBox = 'fill-box'; g.style.transformOrigin = 'center';
       g.innerHTML = '<circle cx="' + p.x + '" cy="' + p.y + '" r="9" fill="#fff" stroke="#ff2fa6" stroke-width="4"/><text x="' + p.x + '" y="' + (p.y + 32) + '" text-anchor="middle" font-size="15" font-weight="800" fill="#fff" font-family="Outfit,sans-serif">P' + (i + 1) + '</text>';
-      svg.appendChild(g); fx(g, [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], 650, EP, 500 + i * 430);
+      svg.appendChild(g); beat(500 + i * 430, 'tick', g); fx(g, [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], 650, EP, 500 + i * 430);
     });
-    var cta = layer(s, 90); cta.innerHTML = '<a class="rl-cta" href="#tasks">Join the airdrop <i class="fa-solid fa-arrow-right"></i></a>';
+    var cta = layer(s, 90); cta.innerHTML = '<a class="rl-cta" href="#tasks" data-rl-sfx="click">Join the airdrop <i class="fa-solid fa-arrow-right"></i></a>';
     fx(cta, [{ transform: 'translateY(46px) rotateX(60deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1000, EP, 2400);
   }
 
@@ -250,12 +325,13 @@
   var cur = null, idx = -1, paused = false, holding = false, visible = false, started = false;
   var segs = SC.map(function (x, i) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'rl-seg'; b.setAttribute('aria-label', 'Go to scene ' + (i + 1)); b.innerHTML = '<span></span>';
+    b.setAttribute('data-rl-sfx', 'click');
     b.addEventListener('click', function () { holding = false; go(i); }); barEl.appendChild(b); return b.firstChild;
   });
   function go(n) {
     clearT();
     var i = (n + SC.length) % SC.length, s = mk('rl-scene', null, world);
-    SC[i].fn(s); fx(s, [{ transform: 'translateX(9%) rotateY(58deg) translateZ(-420px) scale(.92)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1000, EO);
+    SC[i].fn(s); beat(0, 'whoosh', s); fx(s, [{ transform: 'translateX(9%) rotateY(58deg) translateZ(-420px) scale(.92)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1000, EO);
     if (cur) { var old = cur, out = fx(old, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(-10%) rotateY(-52deg) translateZ(-420px) scale(.9)', opacity: 0 }], 520, EI); out.onfinish = function () { old.remove(); }; }
     cur = s; idx = i; numEl.textContent = '0' + (i + 1);
     segs.forEach(function (sp, j) {
