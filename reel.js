@@ -107,8 +107,7 @@
   var mixAudio = null, sceneStartedAt = 0;
   var SOUNDTRACK_URL = 'https://vibez-reel-audio.vibecoinonsol.workers.dev/audio/vibez-reel-soundtrack.mp3';
   var SFX_TRACK_URL = 'https://vibez-reel-audio.vibecoinonsol.workers.dev/audio/vibez-reel-sound-effects.mp3';
-  var SCENE_OFFSETS = [0], offsetCursor = 0;
-  REEL_SCENE_MS.forEach(function (ms) { offsetCursor += ms; SCENE_OFFSETS.push(offsetCursor / 1000); });
+  var SCENE_OFFSETS = [0];
   function initMixAudio() {
     if (mixAudio) return mixAudio;
     var music = document.createElement('audio'), effects = document.createElement('audio');
@@ -249,6 +248,8 @@
   var FPS = 60, BPM = 120;
   function beatsToFrames(beats) { return Math.round(beats * FPS * 60 / BPM); }
   var REEL_SCENE_MS = [3800, 3600, 3600, 3800, 4600, 4800];
+  var offsetCursor = 0;
+  REEL_SCENE_MS.forEach(function (ms) { offsetCursor += ms; SCENE_OFFSETS.push(offsetCursor / 1000); });
   var REEL_SCENE_FRAMES = REEL_SCENE_MS.map(function (ms) { return Math.round(ms * FPS / 1000); });
   var SCENES = {}, frameCursor = 0;
   ['hook', 'problem', 'proof', 'turn', 'close', 'roadmap'].forEach(function (name, i) {
