@@ -528,7 +528,8 @@
   }
   pauseBtn.addEventListener('click', function () {
     paused = !paused; pauseBtn.textContent = paused ? '▶' : '❚❚'; pauseBtn.setAttribute('aria-label', paused ? 'Play tour' : 'Pause tour');
-    if (!paused && holding) { holding = false; go(idx + 1); }
+    if (paused) pauseMixAudio();
+    else { if (sfxEnabled) syncMixAudio(); if (holding) { holding = false; go(idx + 1); } }
   });
   var looping = false, hasPtr = false, tx = 0, ty = 0, cx = 0, cy = 0;
   wrap.addEventListener('pointermove', function (e) {
@@ -547,7 +548,7 @@
   }
   new IntersectionObserver(function (entries) {
     visible = entries[0].isIntersecting;
-    if (visible) { if (!started) { started = true; go(0); } else if (!paused) { holding = false; go(idx); } if (sfxEnabled) startAmbient(); loop(); }
+    if (visible) { if (!started) { started = true; go(0); } else if (!paused) { holding = false; go(idx); } loop(); }
     else { clearT(); clearCueTimers(); stopAmbient(); pauseMixAudio(); }
   }, { threshold: 0.3 }).observe(wrap);
 })();
