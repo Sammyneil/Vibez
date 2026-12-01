@@ -14,6 +14,13 @@
 .rl-wrap{position:relative;perspective:1500px;border:2px solid #0b0b12;border-radius:28px;overflow:hidden;background:#07070c;box-shadow:8px 8px 0 #ff2fa6;height:clamp(470px,64vw,580px);touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .rl-world{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
 .rl-scene{position:absolute;inset:0;transform-style:preserve-3d;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:'Inter',sans-serif;will-change:transform,opacity}
+.rl-scene{isolation:isolate;overflow:hidden}
+.rl-scene::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.16;background:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px);background-size:36px 36px;mask-image:linear-gradient(135deg,#000,transparent 78%)}
+.rl-scene::after{content:"";position:absolute;z-index:4;inset:-60% -35%;pointer-events:none;background:linear-gradient(112deg,transparent 42%,rgba(255,255,255,.15) 49%,rgba(255,255,255,.035) 53%,transparent 60%);transform:translateX(-70%) rotate(8deg);animation:rlSheen 6s ease-in-out infinite}
+@keyframes rlSheen{0%,55%{transform:translateX(-70%) rotate(8deg)}100%{transform:translateX(70%) rotate(8deg)}}
+.rl-scene.rl-fold-in{transform-origin:50% 0%;backface-visibility:hidden}
+.rl-scene.rl-fold-out{transform-origin:50% 100%;backface-visibility:hidden}
+@media(prefers-reduced-motion:reduce){.rl-scene::after{animation:none}}
 .rl-z{position:relative;transform-style:preserve-3d;transform:translateZ(var(--z,0px))}
 .rl-a{transform-style:preserve-3d}
 .s-dark{background:radial-gradient(circle at 18% 22%,rgba(123,44,255,.55),transparent 55%),radial-gradient(circle at 85% 82%,rgba(0,194,255,.4),transparent 55%),#0b0b12;color:#fff}
@@ -562,8 +569,22 @@
   function go(n) {
     clearT(); clearCueTimers();
     var i = (n + SC.length) % SC.length, s = mk('rl-scene', null, world);
-    SC[i].fn(s); scheduleSceneCues(i, s); fx(s, [{ transform: 'translateX(9%) rotateY(58deg) translateZ(-420px) scale(.92)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1000, EO);
-    if (cur) { var old = cur, out = fx(old, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(-10%) rotateY(-52deg) translateZ(-420px) scale(.9)', opacity: 0 }], 520, EI); out.onfinish = function () { old.remove(); }; }
+    SC[i].fn(s); scheduleSceneCues(i, s);
+    s.classList.add('rl-fold-in');
+    fx(s, [
+      { transform: 'perspective(1500px) rotateX(-76deg) rotateY(8deg) translateY(-5%) translateZ(-160px) scale(.94)', opacity: 0 },
+      { transform: 'perspective(1500px) rotateX(7deg) rotateY(-2deg) translateY(1%) translateZ(10px) scale(1.012)', opacity: 1, offset: .8 },
+      { transform: 'perspective(1500px) rotateX(0) rotateY(0) translateY(0) translateZ(0) scale(1)', opacity: 1 }
+    ], reduced ? 1 : 1050, EO, 0, { transformOrigin: '50% 0%', composite: 'replace' });
+    if (cur) {
+      var old = cur; old.classList.add('rl-fold-out');
+      var out = fx(old, [
+        { transform: 'perspective(1500px) rotateX(0) rotateY(0) translateY(0) scale(1)', opacity: 1 },
+        { transform: 'perspective(1500px) rotateX(55deg) rotateY(-7deg) translateY(7%) translateZ(-130px) scale(.96)', opacity: .72, offset: .72 },
+        { transform: 'perspective(1500px) rotateX(80deg) rotateY(-10deg) translateY(13%) translateZ(-240px) scale(.9)', opacity: 0 }
+      ], reduced ? 1 : 760, EI, 0, { transformOrigin: '50% 100%', composite: 'replace' });
+      out.onfinish = function () { old.remove(); };
+    }
     cur = s; idx = i; sceneStartedAt = Date.now(); numEl.textContent = '0' + (i + 1);
     if (sfxEnabled) syncMixAudio(SCENE_OFFSETS[i] || 0);
     segs.forEach(function (sp, j) {
