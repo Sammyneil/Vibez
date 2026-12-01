@@ -103,6 +103,43 @@
   // Browsers require a user gesture before audio can play; SFX starts muted.
   var sfxEnabled = false, audioCtx = null, noiseBuffer = null;
   var ambient = null, ambientScene = -1;
+  // Final mixed audio tracks are hosted durably on the project's Cloudflare R2 bucket.
+  var mixAudio = null, sceneStartedAt = 0;
+  var SOUNDTRACK_URL = 'https://vibez-reel-audio.vibecoinonsol.workers.dev/audio/vibez-reel-soundtrack.mp3';
+  var SFX_TRACK_URL = 'https://vibez-reel-audio.vibecoinonsol.workers.dev/audio/vibez-reel-sound-effects.mp3';
+  var SCENE_OFFSETS = [0], offsetCursor = 0;
+  REEL_SCENE_MS.forEach(function (ms) { offsetCursor += ms; SCENE_OFFSETS.push(offsetCursor / 1000); });
+  function initMixAudio() {
+    if (mixAudio) return mixAudio;
+    var music = document.createElement('audio'), effects = document.createElement('audio');
+    music.preload = effects.preload = 'auto';
+    music.src = SOUNDTRACK_URL; effects.src = SFX_TRACK_URL;
+    music.loop = effects.loop = true;
+    music.volume = 0.46; effects.volume = 0.86;
+    music.setAttribute('aria-hidden', 'true'); effects.setAttribute('aria-hidden', 'true');
+    music.style.display = effects.style.display = 'none';
+    document.body.appendChild(music); document.body.appendChild(effects);
+    mixAudio = { music: music, effects: effects };
+    return mixAudio;
+  }
+  function currentMixOffset() {
+    if (idx < 0) return 0;
+    return (SCENE_OFFSETS[idx] || 0) + Math.max(0, Math.min(SC[idx].ms, Date.now() - sceneStartedAt)) / 1000;
+  }
+  function syncMixAudio(offset) {
+    if (!sfxEnabled) return;
+    var mix = initMixAudio(), at = Math.max(0, offset == null ? currentMixOffset() : offset);
+    [mix.music, mix.effects].forEach(function (audio) {
+      var duration = audio.duration;
+      var target = Number.isFinite(duration) && duration > 0 ? at % duration : at;
+      try { if (Math.abs(audio.currentTime - target) > 0.35) audio.currentTime = target; } catch (_) {}
+      var p = audio.play(); if (p && p.catch) p.catch(function () {});
+    });
+  }
+  function pauseMixAudio() {
+    if (!mixAudio) return;
+    mixAudio.music.pause(); mixAudio.effects.pause();
+  }
   // Soft futuristic synth bed: deliberately restrained beneath the scene effects.
   var AMBIENT_CHORDS = [
     [110, 164.81, 220], [98, 146.83, 196], [130.81, 196, 261.63],
@@ -159,7 +196,7 @@
     return audioCtx;
   }
   function playSfx(kind, volume, playbackRate) {
-    if (!sfxEnabled) return;
+    if (!sfxEnabled || mixAudio) return;
     var ctx = initAudio(); if (!ctx) return;
     if (ctx.state === 'suspended') ctx.resume();
     var now = ctx.currentTime, amp = Math.max(0, Math.min(1.6, (volume == null ? 0.8 : volume) * 1.6)); // +4.1dB SFX lift, headroom retained
@@ -330,7 +367,7 @@
     return;
   }
 
-  band.innerHTML = head + '<div class="rl-wrap" role="region" aria-label="$VIBEZ animated tour"><div class="rl-world" aria-hidden="true"></div><div class="rl-hud"><div class="rl-top"><span>$VIBEZ · REEL</span><span class="rl-ctl"><span><b class="rl-n">01</b> / 06</span><button type="button" class="rl-sound" aria-label="Enable sound effects" aria-pressed="false">SFX OFF</button><button type="button" class="rl-pause" aria-label="Pause tour">❚❚</button></span></div><div class="rl-bar"></div></div></div></section>';
+  band.innerHTML = head + '<div class="rl-wrap" role="region" aria-label="$VIBEZ animated tour"><div class="rl-world" aria-hidden="true"></div><div class="rl-hud"><div class="rl-top"><span>$VIBEZ · REEL</span><span class="rl-ctl"><span><b class="rl-n">01</b> / 06</span><button type="button" class="rl-sound" aria-label="Enable soundtrack and sound effects" aria-pressed="false">SOUND OFF</button><button type="button" class="rl-pause" aria-label="Pause tour">❚❚</button></span></div><div class="rl-bar"></div></div></div></section>';
   var wrap = band.querySelector('.rl-wrap');
   var world = band.querySelector('.rl-world');
   var barEl = band.querySelector('.rl-bar');
@@ -340,10 +377,11 @@
   soundBtn.addEventListener('click', function () {
     sfxEnabled = !sfxEnabled;
     if (sfxEnabled) { initAudio(); if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); }
-    soundBtn.textContent = sfxEnabled ? 'SFX ON' : 'SFX OFF';
+    soundBtn.textContent = sfxEnabled ? 'SOUND ON' : 'SOUND OFF';
     soundBtn.setAttribute('aria-pressed', String(sfxEnabled));
-    soundBtn.setAttribute('aria-label', sfxEnabled ? 'Disable sound effects' : 'Enable sound effects');
-    if (sfxEnabled) playSfx('chord_resolve', 0.42);
+    soundBtn.setAttribute('aria-label', sfxEnabled ? 'Disable soundtrack and sound effects' : 'Enable soundtrack and sound effects');
+    if (sfxEnabled) syncMixAudio();
+    else pauseMixAudio();
   });
   wrap.addEventListener('click', function (e) {
     var target = e.target && e.target.closest ? e.target.closest('[data-rl-sfx]') : null;
@@ -480,7 +518,8 @@
     var i = (n + SC.length) % SC.length, s = mk('rl-scene', null, world);
     SC[i].fn(s); scheduleSceneCues(i, s); fx(s, [{ transform: 'translateX(9%) rotateY(58deg) translateZ(-420px) scale(.92)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1000, EO);
     if (cur) { var old = cur, out = fx(old, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(-10%) rotateY(-52deg) translateZ(-420px) scale(.9)', opacity: 0 }], 520, EI); out.onfinish = function () { old.remove(); }; }
-    cur = s; idx = i; numEl.textContent = '0' + (i + 1);
+    cur = s; idx = i; sceneStartedAt = Date.now(); numEl.textContent = '0' + (i + 1);
+    if (sfxEnabled) syncMixAudio(SCENE_OFFSETS[i] || 0);
     segs.forEach(function (sp, j) {
       sp.getAnimations().forEach(function (a) { a.cancel(); }); sp.style.transform = 'scaleX(' + (j < i ? 1 : 0) + ')';
       if (j === i) fx(sp, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], SC[i].ms, 'linear');
@@ -509,6 +548,6 @@
   new IntersectionObserver(function (entries) {
     visible = entries[0].isIntersecting;
     if (visible) { if (!started) { started = true; go(0); } else if (!paused) { holding = false; go(idx); } if (sfxEnabled) startAmbient(); loop(); }
-    else { clearT(); clearCueTimers(); stopAmbient(); }
+    else { clearT(); clearCueTimers(); stopAmbient(); pauseMixAudio(); }
   }, { threshold: 0.3 }).observe(wrap);
 })();
