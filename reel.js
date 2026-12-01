@@ -113,8 +113,9 @@
     var music = document.createElement('audio'), effects = document.createElement('audio');
     music.preload = effects.preload = 'auto';
     music.src = SOUNDTRACK_URL; effects.src = SFX_TRACK_URL;
-    music.loop = effects.loop = true;
-    music.volume = 0.46; effects.volume = 0.86;
+    // Keep both supplied tracks running continuously across the entire six-scene reel.
+    music.loop = false; effects.loop = false;
+    music.volume = 0.18; effects.volume = 0.96;
     music.setAttribute('aria-hidden', 'true'); effects.setAttribute('aria-hidden', 'true');
     music.style.display = effects.style.display = 'none';
     document.body.appendChild(music); document.body.appendChild(effects);
@@ -125,14 +126,16 @@
     if (idx < 0) return 0;
     return (SCENE_OFFSETS[idx] || 0) + Math.max(0, Math.min(SC[idx].ms, Date.now() - sceneStartedAt)) / 1000;
   }
-  function syncMixAudio(offset) {
+  function syncMixAudio() {
     if (!sfxEnabled) return;
-    var mix = initMixAudio(), at = Math.max(0, offset == null ? currentMixOffset() : offset);
+    var mix = initMixAudio();
+    // Start once on the user's sound-toggle gesture, then let both tracks run
+    // uninterrupted across every scene. Seeking to a scene offset replayed
+    // the soundtrack intro at each scene transition.
     [mix.music, mix.effects].forEach(function (audio) {
-      var duration = audio.duration;
-      var target = Number.isFinite(duration) && duration > 0 ? at % duration : at;
-      try { if (Math.abs(audio.currentTime - target) > 0.35) audio.currentTime = target; } catch (_) {}
-      var p = audio.play(); if (p && p.catch) p.catch(function () {});
+      if (audio.paused && !audio.ended) {
+        var p = audio.play(); if (p && p.catch) p.catch(function () {});
+      }
     });
   }
   function pauseMixAudio() {
@@ -195,7 +198,7 @@
     return audioCtx;
   }
   function playSfx(kind, volume, playbackRate) {
-    if (!sfxEnabled || (mixAudio && kind !== 'type_tick')) return;
+    if (!sfxEnabled || (mixAudio && kind !== 'type_tick' && kind !== 'imessage')) return;
     var ctx = initAudio(); if (!ctx) return;
     if (ctx.state === 'suspended') ctx.resume();
     var now = ctx.currentTime, amp = Math.max(0, Math.min(1.6, (volume == null ? 0.8 : volume) * 1.6)); // +4.1dB SFX lift, headroom retained
@@ -226,6 +229,17 @@
       case 'whoosh': noise(360, 3200, 0.28, 0.09, 0.55); break;
       case 'type_tick': tone(1850, 1250, 'square', 0.035, 0.022); break;
       case 'message_send': tone(520, 920, 'sine', 0.11, 0.11); tone(780, 1180, 'sine', 0.055, 0.08); break;
+      case 'imessage':
+        // Bright three-note iPhone-style incoming-message chime.
+        [1318.51, 1567.98, 1760].forEach(function (freq, i) {
+          var start = now + i * 0.065, osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(freq, start);
+          g.gain.setValueAtTime(0.0001, start);
+          g.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.095 * amp), start + 0.009);
+          g.gain.exponentialRampToValueAtTime(0.0001, start + 0.19);
+          osc.connect(g); g.connect(ctx.destination); osc.start(start); osc.stop(start + 0.205);
+        });
+        break;
       case 'sparkle': tone(1480, 2100, 'sine', 0.07, 0.18); tone(1980, 2460, 'sine', 0.035, 0.14); break;
       case 'soft_thump': tone(150, 58, 'sine', 0.19, 0.17); break;
       case 'bass_drop': tone(92, 34, 'sine', 0.34, 0.42); tone(54, 28, 'triangle', 0.2, 0.32); noise(90, 900, 0.16, 0.12, 0.45); break;
@@ -482,7 +496,7 @@
     var msgs = mk('rl-msgs', null, phone);
     [['gm 👋 wen airdrop?', '', 1100], ['Finish all tasks 🪂', ' me', 1800], ['and then?', '', 2400], ['wallet in. vibes on. ✅', ' me', 2900]].forEach(function (m) {
       var a = layer(msgs, 36, m[1] ? 'align-self:flex-end' : 'align-self:flex-start'), b = sfxNode(mk('rl-b' + m[1], String(m[0]), a), 'click');
-      beat(Number(m[2]), 'message_send', b);
+      beat(Number(m[2]), Number(m[2]) === 1100 ? 'imessage' : 'message_send', b);
       fx(b, [{ transform: 'translateY(26px) scale(.55)', opacity: 0 }, { transform: 'none', opacity: 1 }], 800, EP, Number(m[2]));
     });
     var stamp = sfxNode(mk('rl-stamp', 'ELIGIBLE', layer(phone, 80, 'position:absolute;right:-22px;bottom:60px')), 'click');
