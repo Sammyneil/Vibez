@@ -508,7 +508,7 @@
   }
   new IntersectionObserver(function (entries) {
     visible = entries[0].isIntersecting;
-    if (visible) { if (!started) { started = true; go(0); } else if (!paused) { holding = false; go(idx); } loop(); }
-    else { clearT(); clearCueTimers(); }
+    if (visible) { if (!started) { started = true; go(0); } else if (!paused) { holding = false; go(idx); } if (sfxEnabled) startAmbient(); loop(); }
+    else { clearT(); clearCueTimers(); stopAmbient(); }
   }, { threshold: 0.3 }).observe(wrap);
 })();
