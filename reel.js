@@ -339,7 +339,7 @@
     (function step() {
       var character = text.charAt(i);
       node.textContent = text.slice(0, i);
-      if (character && !/\\s/.test(character)) playSfx('type_tick', 0.28, 0.92 + Math.random() * 0.16);
+      if (character && !/\s/.test(character)) playSfx('type_tick', 0.28, 0.92 + Math.random() * 0.16);
       if (i++ < text.length) T(speed + Math.random() * 22, step);
       else if (done) done();
     })();
