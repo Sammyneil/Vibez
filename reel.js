@@ -20,6 +20,23 @@
 @keyframes rlSheen{0%,55%{transform:translateX(-70%) rotate(8deg)}100%{transform:translateX(70%) rotate(8deg)}}
 .rl-scene.rl-fold-in{transform-origin:50% 0%;backface-visibility:hidden}
 .rl-scene.rl-fold-out{transform-origin:50% 100%;backface-visibility:hidden}
+.rl-fx-layer{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;transform-style:preserve-3d;contain:paint}
+.rl-fx-bloom{position:absolute;width:48vmin;height:48vmin;border-radius:50%;filter:blur(28px);opacity:.2;mix-blend-mode:screen;animation:rlBloom 7s ease-in-out infinite alternate}
+.rl-fx-ring{position:absolute;width:min(70vw,520px);aspect-ratio:1;border:1px solid rgba(255,255,255,.26);border-radius:50%;box-shadow:0 0 32px rgba(0,194,255,.22),inset 0 0 32px rgba(255,47,166,.12);animation:rlRing 9s linear infinite}
+.rl-fx-ring:before,.rl-fx-ring:after{content:"";position:absolute;inset:9%;border:1px dashed rgba(255,255,255,.2);border-radius:50%}
+.rl-fx-ring:after{inset:22%;border-style:solid;opacity:.55}
+.rl-fx-scan{position:absolute;left:0;right:0;height:1px;top:-5%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);box-shadow:0 0 14px rgba(0,194,255,.8);animation:rlScan 4.8s ease-in-out infinite}
+.rl-fx-particle{position:absolute;width:var(--p,5px);height:var(--p,5px);border-radius:50%;background:var(--c,#fff);box-shadow:0 0 12px var(--c,#fff);opacity:0;animation:rlFloat var(--d,4s) ease-in-out infinite;animation-delay:var(--delay,0s)}
+.rl-fx-streak{position:absolute;width:34%;height:1px;background:linear-gradient(90deg,transparent,var(--c,#fff),transparent);filter:drop-shadow(0 0 5px var(--c,#fff));transform:rotate(var(--r,0deg));animation:rlStreak 3.6s ease-in-out infinite}
+.rl-fx-grid{position:absolute;inset:0;opacity:.2;background:linear-gradient(rgba(255,255,255,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.18) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse at center,#000,transparent 75%)}
+.rl-fx-glint{position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.22) 49%,transparent 61%);transform:translateX(-120%);animation:rlGlint 5.2s ease-in-out infinite}
+@keyframes rlBloom{to{transform:translate3d(12%,8%,30px) scale(1.22);opacity:.34}}
+@keyframes rlRing{to{transform:rotate(360deg) scale(1.06)}}
+@keyframes rlScan{0%,100%{top:-5%;opacity:0}15%,75%{opacity:.75}90%{top:105%;opacity:0}}
+@keyframes rlFloat{0%,100%{transform:translate3d(0,14px,0) scale(.55);opacity:0}35%,65%{opacity:.9}50%{transform:translate3d(16px,-24px,60px) scale(1.15)}}
+@keyframes rlStreak{0%,100%{opacity:0;transform:translateX(-35%) rotate(var(--r,0deg))}35%,65%{opacity:.85}80%{transform:translateX(35%) rotate(var(--r,0deg));opacity:0}}
+@keyframes rlGlint{0%,48%{transform:translateX(-120%)}78%,100%{transform:translateX(120%)}}
+@media(prefers-reduced-motion:reduce){.rl-fx-layer *,.rl-fx-layer{animation:none!important}}
 @media(prefers-reduced-motion:reduce){.rl-scene::after{animation:none}}
 .rl-z{position:relative;transform-style:preserve-3d;transform:translateZ(var(--z,0px))}
 .rl-a{transform-style:preserve-3d}
@@ -393,6 +410,36 @@
     });
   }
 
+  // Scene-specific cinematic overlays; all are decorative and pointer-safe.
+  function addSceneFX(scene, index) {
+    var layerFX = mk('rl-fx-layer', null, scene);
+    mk('rl-fx-grid', null, layerFX);
+    mk('rl-fx-glint', null, layerFX);
+    mk('rl-fx-bloom', null, layerFX,
+      'left:' + (index % 2 ? '58%' : '-12%') + ';top:' + (index % 2 ? '-12%' : '52%') +
+      ';background:' + (index === 4 ? 'radial-gradient(circle,#ffbd45,transparent 68%)' :
+      index === 1 ? 'radial-gradient(circle,#ff2fa6,transparent 68%)' :
+      'radial-gradient(circle,#00c2ff,transparent 68%)'));
+    if (index === 0 || index === 3 || index === 5)
+      mk('rl-fx-ring', null, layerFX, 'left:50%;top:50%;transform:translate(-50%,-50%)');
+    if (index === 0 || index === 2 || index === 5) mk('rl-fx-scan', null, layerFX);
+    var colors = index === 4 ? ['#ffd166','#ffb703','#fff1b8'] :
+      index === 1 ? ['#ff2fa6','#00c2ff','#ffffff'] : ['#ffffff','#00c2ff','#ff2fa6'];
+    var total = index === 4 ? 24 : 15;
+    for (var i = 0; i < total; i++) {
+      mk('rl-fx-particle', null, layerFX,
+        'left:' + (4 + Math.random()*92).toFixed(1) + '%;top:' + (8 + Math.random()*84).toFixed(1) +
+        '%;--p:' + (2 + Math.random()*(index===4?6:4)).toFixed(1) + 'px;--c:' + colors[i%colors.length] +
+        ';--d:' + (3.2 + Math.random()*4).toFixed(1) + 's;--delay:-' + (Math.random()*6).toFixed(1) + 's');
+    }
+    if (index === 1 || index === 3 || index === 5) {
+      for (var j=0;j<4;j++) mk('rl-fx-streak',null,layerFX,
+        'top:'+(18+j*19)+'%;left:'+(j%2?'58%':'-8%')+';--r:'+(j%2?'-18deg':'14deg')+'deg;--c:'+colors[j%colors.length]);
+    }
+    if (index === 1) for (var k=0;k<3;k++)
+      mk('rl-fx-scan',null,layerFX,'top:'+(28+k*20)+'%;opacity:.35;animation-delay:'+(k*.7)+'s');
+  }
+
   var band = document.createElement('div');
   band.className = 'band band-lav';
   host.parentNode.insertBefore(band, host);
@@ -430,7 +477,7 @@
   });
 
   function scene1(s) {
-    s.classList.add('s-dark');
+    s.classList.add('s-dark'); addSceneFX(s, 0);
     var chips = [['0xVIBE…', '8%', '16%', 140], ['$SOL', '74%', '12%', -160], ['LP 🔥', '9%', '74%', -120], ['0% tax', '70%', '78%', 170], ['mint: revoked', '38%', '5%', -260]];
     chips.forEach(function (c, i) {
       var a = layer(s, c[3], 'position:absolute;left:' + c[1] + ';top:' + c[2]);
@@ -457,7 +504,7 @@
   }
 
   function scene2(s) {
-    s.classList.add('s-orange');
+    s.classList.add('s-orange'); addSceneFX(s, 1);
     var a = layer(s, 0), ext = sfxNode(mk('rl-ext', null, a), 'click');
     for (var i = 10; i >= 1; i--) mk('rl-lay', 'VIBEZ', ext, 'transform:translateZ(' + (-i * 4) + 'px);color:' + (i % 2 ? '#2b0a8a' : '#3a10b8'));
     mk('rl-lay rl-front', 'VIBEZ', ext);
@@ -479,7 +526,7 @@
   }
 
   function scene3(s) {
-    s.classList.add('s-white');
+    s.classList.add('s-white'); addSceneFX(s, 2);
     var W = [['Memes.', 'g1', 'translate3d(-460px,0,-240px) rotateY(70deg)', 0, 0], ['Fun.', 'g2', 'translate3d(460px,0,-240px) rotateY(-70deg)', 240, 60], ['Utility.', 'g3', 'translate3d(0,160px,-300px) rotateX(-80deg)', 480, 120]];
     W.forEach(function (w) {
       var a = layer(s, Number(w[4])), d = sfxNode(mk('rl-word ' + w[1], String(w[0]), a), 'click');
@@ -495,7 +542,7 @@
   }
 
   function scene4(s) {
-    s.classList.add('s-purple');
+    s.classList.add('s-purple'); addSceneFX(s, 3);
     var g = mk('rl-grid', null, layer(s, 0));
     var C = [['fa-coins', 'Total supply'], ['fa-percent', 'Buy / sell tax'], ['fa-fire', 'Liquidity'], ['fa-shield-cat', 'Mint authority']];
     C.forEach(function (c, i) {
@@ -510,7 +557,7 @@
   }
 
   function scene5(s) {
-    s.classList.add('s-white'); s.style.flexDirection = 'row';
+    s.classList.add('s-white'); addSceneFX(s, 4); s.style.flexDirection = 'row';
     var row = mk('rl-row', null, layer(s, 0));
     var side = mk('rl-side', '<b>the airdrop<br>is simple.</b><span>6 tasks · 1 wallet · 0 promises</span>', row);
     fx(side, [{ transform: 'translateX(-70px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1200, EO, 200);
@@ -529,7 +576,7 @@
   }
 
   function scene6(s) {
-    s.classList.add('s-dark');
+    s.classList.add('s-dark'); addSceneFX(s, 5);
     mk('rl-note', 'ROADMAP · PHASES 1–4 · NOT A PRICE CHART', layer(s, 20));
     var host6 = layer(s, 40);
     host6.innerHTML = '<svg class="rl-chart" viewBox="0 0 600 250" fill="none"><defs><linearGradient id="rlG" x1="0" x2="1"><stop offset="0" stop-color="#ff6a00"/><stop offset=".4" stop-color="#ff2fa6"/><stop offset=".75" stop-color="#7b2cff"/><stop offset="1" stop-color="#00c2ff"/></linearGradient></defs><path d="M0 50H600M0 110H600M0 170H600M0 230H600" stroke="rgba(255,255,255,.14)"/><path class="rl-line" d="M10 228 C90 222 120 196 190 188 S270 168 310 138 S410 122 450 84 S540 30 590 14" stroke="url(#rlG)" stroke-width="6" stroke-linecap="round"/></svg>';
