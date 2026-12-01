@@ -98,6 +98,20 @@
 .rl-chart{width:min(92vw,640px);height:auto;overflow:visible;filter:drop-shadow(0 0 10px rgba(255,47,166,.6))}
 .rl-cta{position:relative;display:inline-flex;align-items:center;gap:.5rem;font:700 1rem 'Outfit',sans-serif;color:#fff;background:linear-gradient(120deg,#5b21ff,#e0208f);padding:.9rem 1.6rem;border-radius:14px;box-shadow:0 8px 28px rgba(224,32,143,.5);text-decoration:none}
 .rl-cursor{position:absolute;left:50%;top:50%;width:34px;height:42px;z-index:4;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.65));opacity:0;transform:translate(0,0)}
+.rl-coin{position:absolute;width:clamp(54px,10vw,92px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font:900 clamp(1.5rem,4vw,2.5rem)/1 'Outfit',sans-serif;color:#fff;background:radial-gradient(circle at 30% 24%,#fff6c9 0 4%,#f7c85b 12%,#b87514 42%,#44220a 68%,#f4c75e 74%,#7a4a0b 82%,#ffe7a1 100%);border:2px solid #ffe9a8;box-shadow:0 0 0 5px rgba(255,194,66,.13),0 0 30px rgba(255,190,58,.38),inset 0 0 12px rgba(255,255,255,.65);transform-style:preserve-3d;backface-visibility:visible}
+.rl-coin:before{content:"";position:absolute;inset:9%;border:1px solid rgba(255,255,255,.72);border-radius:50%;box-shadow:inset 0 0 10px rgba(255,255,255,.28)}
+.rl-coin:after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(115deg,transparent 28%,rgba(255,255,255,.7) 48%,transparent 63%);animation:rlCoinShine 3.4s ease-in-out infinite}
+@keyframes rlCoinShine{0%,55%{transform:translateX(-85%)}100%{transform:translateX(85%)}}
+.rl-brand-hud{position:absolute;inset:18px;z-index:2;pointer-events:none;border:1px solid rgba(255,255,255,.13);border-radius:18px;opacity:.8}
+.rl-brand-hud:before,.rl-brand-hud:after{content:"";position:absolute;width:28px;height:28px;border-color:rgba(255,255,255,.65);border-style:solid}
+.rl-brand-hud:before{left:-1px;top:-1px;border-width:2px 0 0 2px;border-radius:8px 0 0}
+.rl-brand-hud:after{right:-1px;bottom:-1px;border-width:0 2px 2px 0;border-radius:0 0 8px}
+.rl-hud-label{position:absolute;left:30px;bottom:30px;font:700 9px ui-monospace,Menlo,monospace;letter-spacing:.2em;color:rgba(255,255,255,.52);text-transform:uppercase;pointer-events:none}
+.rl-shock{position:absolute;width:90px;height:90px;border:2px solid rgba(255,255,255,.85);border-radius:50%;pointer-events:none;z-index:3;box-shadow:0 0 24px rgba(0,194,255,.5);animation:rlShock 850ms cubic-bezier(.12,.72,.24,1) both}
+@keyframes rlShock{0%{transform:translate(-50%,-50%) scale(.12);opacity:.9}100%{transform:translate(-50%,-50%) scale(4.8);opacity:0}}
+.rl-cta{transition:filter .25s,box-shadow .25s}
+.rl-cta:hover{filter:brightness(1.18);box-shadow:0 0 0 5px rgba(255,255,255,.12),0 12px 38px rgba(224,32,143,.68)}
+.rl-word,.rl-big{filter:drop-shadow(0 12px 22px rgba(20,10,60,.18))}
 .rl-note{font:500 .65rem ui-monospace,Menlo,monospace;color:#b9b1d6;letter-spacing:.08em;text-align:center}
 .rl-sp{display:flex;justify-content:center;border:2px solid #0b0b12;border-radius:28px;padding:28px 18px;box-shadow:8px 8px 0 #ff2fa6}
 `;
@@ -477,8 +491,28 @@
     if (target && wrap.contains(target)) playSfx(target.getAttribute('data-rl-sfx'));
   });
 
+  function addBrandDetails(scene, index) {
+    mk('rl-brand-hud', null, scene);
+    mk('rl-hud-label', 'VIBEZ NETWORK  /  SOLANA  /  0% TAX', scene);
+    if (index === 0 || index === 3 || index === 5) {
+      var coin = mk('rl-coin', 'V', scene,
+        'right:' + (index === 0 ? '8%' : '10%') + ';top:' + (index === 0 ? '16%' : '12%') +
+        ';position:absolute;animation:rlCoinFloat 5s ease-in-out infinite');
+      coin.style.setProperty('transform', 'rotateY(-22deg) rotateX(12deg)');
+      coin.animate([{transform:'translateY(0) rotateY(-22deg) rotateX(12deg)'},{transform:'translateY(-12px) rotateY(338deg) rotateX(12deg)'},{transform:'translateY(0) rotateY(698deg) rotateX(12deg)'}],
+        {duration:6200,iterations:Infinity,easing:'ease-in-out'});
+    }
+  }
+  function impact(scene, x, y, delay) {
+    T(delay || 0, function () {
+      if (!scene.isConnected) return;
+      mk('rl-shock', null, scene, 'left:' + x + ';top:' + y);
+      playSfx('whoosh', 0.22);
+    });
+  }
+
   function scene1(s) {
-    s.classList.add('s-dark'); addSceneFX(s, 0);
+    s.classList.add('s-dark'); addSceneFX(s, 0); addBrandDetails(s, 0);
     var chips = [['0xVIBE…', '8%', '16%', 140], ['$SOL', '74%', '12%', -160], ['LP 🔥', '9%', '74%', -120], ['0% tax', '70%', '78%', 170], ['mint: revoked', '38%', '5%', -260]];
     chips.forEach(function (c, i) {
       var a = layer(s, c[3], 'position:absolute;left:' + c[1] + ';top:' + c[2]);
@@ -505,7 +539,7 @@
   }
 
   function scene2(s) {
-    s.classList.add('s-orange'); addSceneFX(s, 1);
+    s.classList.add('s-orange'); addSceneFX(s, 1); addBrandDetails(s, 1);
     var a = layer(s, 0), ext = sfxNode(mk('rl-ext', null, a), 'click');
     for (var i = 10; i >= 1; i--) mk('rl-lay', 'VIBEZ', ext, 'transform:translateZ(' + (-i * 4) + 'px);color:' + (i % 2 ? '#2b0a8a' : '#3a10b8'));
     mk('rl-lay rl-front', 'VIBEZ', ext);
@@ -527,7 +561,7 @@
   }
 
   function scene3(s) {
-    s.classList.add('s-white'); addSceneFX(s, 2);
+    s.classList.add('s-white'); addSceneFX(s, 2); addBrandDetails(s, 2);
     var W = [['Memes.', 'g1', 'translate3d(-460px,0,-240px) rotateY(70deg)', 0, 0], ['Fun.', 'g2', 'translate3d(460px,0,-240px) rotateY(-70deg)', 240, 60], ['Utility.', 'g3', 'translate3d(0,160px,-300px) rotateX(-80deg)', 480, 120]];
     W.forEach(function (w) {
       var a = layer(s, Number(w[4])), d = sfxNode(mk('rl-word ' + w[1], String(w[0]), a), 'click');
@@ -543,7 +577,7 @@
   }
 
   function scene4(s) {
-    s.classList.add('s-purple'); addSceneFX(s, 3);
+    s.classList.add('s-purple'); addSceneFX(s, 3); addBrandDetails(s, 3);
     var g = mk('rl-grid', null, layer(s, 0));
     var C = [['fa-coins', 'Total supply'], ['fa-percent', 'Buy / sell tax'], ['fa-fire', 'Liquidity'], ['fa-shield-cat', 'Mint authority']];
     C.forEach(function (c, i) {
@@ -558,7 +592,7 @@
   }
 
   function scene5(s) {
-    s.classList.add('s-white'); addSceneFX(s, 4); s.style.flexDirection = 'row';
+    s.classList.add('s-white'); addSceneFX(s, 4); addBrandDetails(s, 4); s.style.flexDirection = 'row';
     var row = mk('rl-row', null, layer(s, 0));
     var side = mk('rl-side', '<b>the airdrop<br>is simple.</b><span>6 tasks · 1 wallet · 0 promises</span>', row);
     fx(side, [{ transform: 'translateX(-70px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1200, EO, 200);
@@ -577,7 +611,7 @@
   }
 
   function scene6(s) {
-    s.classList.add('s-dark'); addSceneFX(s, 5);
+    s.classList.add('s-dark'); addSceneFX(s, 5); addBrandDetails(s, 5);
     mk('rl-note', 'ROADMAP · PHASES 1–4 · NOT A PRICE CHART', layer(s, 20));
     var host6 = layer(s, 40);
     host6.innerHTML = '<svg class="rl-chart" viewBox="0 0 600 250" fill="none"><defs><linearGradient id="rlG" x1="0" x2="1"><stop offset="0" stop-color="#ff6a00"/><stop offset=".4" stop-color="#ff2fa6"/><stop offset=".75" stop-color="#7b2cff"/><stop offset="1" stop-color="#00c2ff"/></linearGradient></defs><path d="M0 50H600M0 110H600M0 170H600M0 230H600" stroke="rgba(255,255,255,.14)"/><path class="rl-line" d="M10 228 C90 222 120 196 190 188 S270 168 310 138 S410 122 450 84 S540 30 590 14" stroke="url(#rlG)" stroke-width="6" stroke-linecap="round"/></svg>';
