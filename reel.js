@@ -20,6 +20,7 @@
 @keyframes rlSheen{0%,55%{transform:translateX(-70%) rotate(8deg)}100%{transform:translateX(70%) rotate(8deg)}}
 .rl-scene.rl-fold-in{transform-origin:50% 0%;backface-visibility:hidden}
 .rl-scene.rl-fold-out{transform-origin:50% 100%;backface-visibility:hidden}
+.rl-z{z-index:2}
 .rl-fx-layer{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;transform-style:preserve-3d;contain:paint}
 .rl-fx-bloom{position:absolute;width:48vmin;height:48vmin;border-radius:50%;filter:blur(28px);opacity:.2;mix-blend-mode:screen;animation:rlBloom 7s ease-in-out infinite alternate}
 .rl-fx-ring{position:absolute;width:min(70vw,520px);aspect-ratio:1;border:1px solid rgba(255,255,255,.26);border-radius:50%;box-shadow:0 0 32px rgba(0,194,255,.22),inset 0 0 32px rgba(255,47,166,.12);animation:rlRing 9s linear infinite}
