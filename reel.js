@@ -114,8 +114,9 @@
     var music = document.createElement('audio'), effects = document.createElement('audio');
     music.preload = effects.preload = 'auto';
     music.src = SOUNDTRACK_URL; effects.src = SFX_TRACK_URL;
-    // Keep both supplied tracks running continuously across the entire six-scene reel.
-    music.loop = false; effects.loop = false;
+    // The soundtrack is one continuous bed: loop it at the end of the full
+    // track, never seek/restart it at individual scene transitions.
+    music.loop = true; effects.loop = false;
     music.volume = 0.18; effects.volume = 0.96;
     music.setAttribute('aria-hidden', 'true'); effects.setAttribute('aria-hidden', 'true');
     music.style.display = effects.style.display = 'none';
