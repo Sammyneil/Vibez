@@ -117,7 +117,7 @@
     if (!sfxEnabled) return;
     var ctx = initAudio(); if (!ctx) return;
     if (ctx.state === 'suspended') ctx.resume();
-    var now = ctx.currentTime, amp = Math.max(0, Math.min(1, volume == null ? 0.8 : volume));
+    var now = ctx.currentTime, amp = Math.max(0, Math.min(1.6, (volume == null ? 0.8 : volume) * 1.6)); // +4.1dB SFX lift, headroom retained
     var rate = Math.max(0.5, Math.min(2, playbackRate || 1));
     function env(g, peak, attack, decay) {
       g.gain.setValueAtTime(0.0001, now);
