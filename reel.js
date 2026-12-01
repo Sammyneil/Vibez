@@ -102,6 +102,51 @@
   // ---- node-bound sound effects + scene-relative beat scheduler ----
   // Browsers require a user gesture before audio can play; SFX starts muted.
   var sfxEnabled = false, audioCtx = null, noiseBuffer = null;
+  var ambient = null, ambientScene = -1;
+  // Soft futuristic synth bed: deliberately restrained beneath the scene effects.
+  var AMBIENT_CHORDS = [
+    [110, 164.81, 220], [98, 146.83, 196], [130.81, 196, 261.63],
+    [123.47, 185, 246.94], [110, 164.81, 220], [146.83, 220, 293.66]
+  ];
+  function startAmbient() {
+    var ctx = initAudio(); if (!ctx || ambient) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    var master = ctx.createGain(), filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass'; filter.frequency.value = 1050; filter.Q.value = 0.45;
+    master.gain.value = 0.0001; master.gain.setTargetAtTime(0.052, ctx.currentTime, 0.9);
+    filter.connect(master); master.connect(ctx.destination);
+    var voices = [];
+    [0,1,2].forEach(function (i) {
+      var osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = i === 0 ? 'sine' : 'triangle';
+      gain.gain.value = i === 0 ? 0.34 : 0.12;
+      osc.frequency.value = AMBIENT_CHORDS[0][i];
+      osc.connect(gain); gain.connect(filter); osc.start();
+      voices.push(osc);
+    });
+    var sub = ctx.createOscillator(), subGain = ctx.createGain();
+    sub.type = 'sine'; sub.frequency.value = 55; subGain.gain.value = 0.08;
+    sub.connect(subGain); subGain.connect(master); sub.start();
+    ambient = { master: master, filter: filter, voices: voices, sub: sub, subGain: subGain };
+    setAmbientScene(Math.max(0, ambientScene));
+  }
+  function stopAmbient() {
+    if (!ambient || !audioCtx) return;
+    var a = ambient; ambient = null;
+    a.master.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.18);
+    setTimeout(function () {
+      a.voices.forEach(function (o) { try { o.stop(); } catch (_) {} });
+      try { a.sub.stop(); } catch (_) {}
+    }, 900);
+  }
+  function setAmbientScene(index) {
+    ambientScene = index;
+    if (!ambient || !audioCtx) return;
+    var now = audioCtx.currentTime, chord = AMBIENT_CHORDS[index] || AMBIENT_CHORDS[0];
+    ambient.voices.forEach(function (o, i) { o.frequency.setTargetAtTime(chord[i], now, 0.65); });
+    ambient.filter.frequency.setTargetAtTime([900,1250,1500,1050,1350,1750][index] || 1100, now, 0.8);
+    ambient.sub.frequency.setTargetAtTime([55,49,65.4,61.7,55,73.4][index] || 55, now, 0.8);
+  }
   function initAudio() {
     if (audioCtx) return audioCtx;
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -143,6 +188,10 @@
     }
     switch (kind) {
       case 'whoosh': noise(360, 3200, 0.28, 0.09, 0.55); break;
+      case 'type_tick': tone(1850, 1250, 'square', 0.035, 0.022); break;
+      case 'message_send': tone(520, 920, 'sine', 0.11, 0.11); tone(780, 1180, 'sine', 0.055, 0.08); break;
+      case 'sparkle': tone(1480, 2100, 'sine', 0.07, 0.18); tone(1980, 2460, 'sine', 0.035, 0.14); break;
+      case 'soft_thump': tone(150, 58, 'sine', 0.19, 0.17); break;
       case 'bass_drop': tone(92, 34, 'sine', 0.34, 0.42); tone(54, 28, 'triangle', 0.2, 0.32); noise(90, 900, 0.16, 0.12, 0.45); break;
       case 'key_impact': tone(880, 190, 'triangle', 0.16, 0.13); tone(1320, 620, 'sine', 0.08, 0.075); break;
       case 'stamp_thud': tone(118, 42, 'sine', 0.3, 0.2); noise(110, 520, 0.12, 0.16, 0.7); break;
@@ -294,7 +343,7 @@
     soundBtn.textContent = sfxEnabled ? 'SFX ON' : 'SFX OFF';
     soundBtn.setAttribute('aria-pressed', String(sfxEnabled));
     soundBtn.setAttribute('aria-label', sfxEnabled ? 'Disable sound effects' : 'Enable sound effects');
-    if (sfxEnabled) playSfx('click');
+    if (sfxEnabled) playSfx('chord_resolve', 0.42);
   });
   wrap.addEventListener('click', function (e) {
     var target = e.target && e.target.closest ? e.target.closest('[data-rl-sfx]') : null;
@@ -373,7 +422,7 @@
     C.forEach(function (c, i) {
       var z = mk('rl-z', null, g, '--z:' + (30 + i * 22) + 'px');
       var card = sfxNode(mk('rl-card', '<i class="fa-solid ' + c[0] + '"></i><span class="rl-lab">' + c[1] + '</span><b class="rl-val"></b>', z), 'click');
-      if (i > 0) beat(i * 140, 'click', card);
+      if (i > 0) beat(i * 140, 'ui_pop', card);
       var v = card.querySelector('.rl-val');
       fx(card, [{ transform: 'rotateX(-100deg) translateY(70px) translateZ(-200px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1100, EO, i * 140);
       if (i === 0) { v.textContent = '0'; T(300, function () { count(v, 0, 1000000000, 1900); }); }
@@ -392,11 +441,11 @@
     var msgs = mk('rl-msgs', null, phone);
     [['gm 👋 wen airdrop?', '', 1100], ['finish the 6 tasks 🪂', ' me', 1800], ['and then?', '', 2400], ['wallet in. vibes on. ✅', ' me', 2900]].forEach(function (m) {
       var a = layer(msgs, 36, m[1] ? 'align-self:flex-end' : 'align-self:flex-start'), b = sfxNode(mk('rl-b' + m[1], String(m[0]), a), 'click');
-      beat(Number(m[2]), 'click', b);
+      beat(Number(m[2]), 'message_send', b);
       fx(b, [{ transform: 'translateY(26px) scale(.55)', opacity: 0 }, { transform: 'none', opacity: 1 }], 800, EP, Number(m[2]));
     });
     var stamp = sfxNode(mk('rl-stamp', 'ELIGIBLE', layer(phone, 80, 'position:absolute;right:-22px;bottom:60px')), 'click');
-    beat(3500, 'whoosh', stamp);
+    beat(3500, 'soft_thump', stamp);
     fx(stamp, [{ transform: 'scale(2.8) rotate(-32deg)', opacity: 0 }, { transform: 'scale(1) rotate(-12deg)', opacity: 1 }], 700, EP, 3500);
   }
 
@@ -413,7 +462,7 @@
       var p = line.getPointAtLength(len * f), g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       g.style.transformBox = 'fill-box'; g.style.transformOrigin = 'center';
       g.innerHTML = '<circle cx="' + p.x + '" cy="' + p.y + '" r="9" fill="#fff" stroke="#ff2fa6" stroke-width="4"/><text x="' + p.x + '" y="' + (p.y + 32) + '" text-anchor="middle" font-size="15" font-weight="800" fill="#fff" font-family="Outfit,sans-serif">P' + (i + 1) + '</text>';
-      svg.appendChild(g); beat(500 + i * 430, 'tick', g); fx(g, [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], 650, EP, 500 + i * 430);
+      svg.appendChild(g); beat(500 + i * 430, 'sparkle', g); fx(g, [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], 650, EP, 500 + i * 430);
     });
     var cta = layer(s, 90); cta.innerHTML = '<a class="rl-cta" href="#tasks" data-rl-sfx="click">Join the airdrop <i class="fa-solid fa-arrow-right"></i></a>';
     fx(cta, [{ transform: 'translateY(46px) rotateX(60deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1000, EP, 2400);
