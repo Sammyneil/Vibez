@@ -109,6 +109,8 @@
 .rl-hud-label{position:absolute;left:30px;bottom:30px;font:700 9px ui-monospace,Menlo,monospace;letter-spacing:.2em;color:rgba(255,255,255,.52);text-transform:uppercase;pointer-events:none}
 .rl-shock{position:absolute;width:90px;height:90px;border:2px solid rgba(255,255,255,.85);border-radius:50%;pointer-events:none;z-index:3;box-shadow:0 0 24px rgba(0,194,255,.5);animation:rlShock 850ms cubic-bezier(.12,.72,.24,1) both}
 @keyframes rlShock{0%{transform:translate(-50%,-50%) scale(.12);opacity:.9}100%{transform:translate(-50%,-50%) scale(4.8);opacity:0}}
+.rl-card{backdrop-filter:blur(18px) saturate(1.35);-webkit-backdrop-filter:blur(18px) saturate(1.35)}
+.rl-term,.rl-phone{backdrop-filter:blur(14px)}
 .rl-cta{transition:filter .25s,box-shadow .25s}
 .rl-cta:hover{filter:brightness(1.18);box-shadow:0 0 0 5px rgba(255,255,255,.12),0 12px 38px rgba(224,32,143,.68)}
 .rl-word,.rl-big{filter:drop-shadow(0 12px 22px rgba(20,10,60,.18))}
@@ -539,7 +541,7 @@
   }
 
   function scene2(s) {
-    s.classList.add('s-orange'); addSceneFX(s, 1); addBrandDetails(s, 1);
+    s.classList.add('s-orange'); addSceneFX(s, 1); addBrandDetails(s, 1); impact(s, '50%', '50%', 620);
     var a = layer(s, 0), ext = sfxNode(mk('rl-ext', null, a), 'click');
     for (var i = 10; i >= 1; i--) mk('rl-lay', 'VIBEZ', ext, 'transform:translateZ(' + (-i * 4) + 'px);color:' + (i % 2 ? '#2b0a8a' : '#3a10b8'));
     mk('rl-lay rl-front', 'VIBEZ', ext);
@@ -577,7 +579,7 @@
   }
 
   function scene4(s) {
-    s.classList.add('s-purple'); addSceneFX(s, 3); addBrandDetails(s, 3);
+    s.classList.add('s-purple'); addSceneFX(s, 3); addBrandDetails(s, 3); impact(s, '50%', '48%', 480);
     var g = mk('rl-grid', null, layer(s, 0));
     var C = [['fa-coins', 'Total supply'], ['fa-percent', 'Buy / sell tax'], ['fa-fire', 'Liquidity'], ['fa-shield-cat', 'Mint authority']];
     C.forEach(function (c, i) {
@@ -611,7 +613,7 @@
   }
 
   function scene6(s) {
-    s.classList.add('s-dark'); addSceneFX(s, 5); addBrandDetails(s, 5);
+    s.classList.add('s-dark'); addSceneFX(s, 5); addBrandDetails(s, 5); impact(s, '50%', '52%', 2050);
     mk('rl-note', 'ROADMAP · PHASES 1–4 · NOT A PRICE CHART', layer(s, 20));
     var host6 = layer(s, 40);
     host6.innerHTML = '<svg class="rl-chart" viewBox="0 0 600 250" fill="none"><defs><linearGradient id="rlG" x1="0" x2="1"><stop offset="0" stop-color="#ff6a00"/><stop offset=".4" stop-color="#ff2fa6"/><stop offset=".75" stop-color="#7b2cff"/><stop offset="1" stop-color="#00c2ff"/></linearGradient></defs><path d="M0 50H600M0 110H600M0 170H600M0 230H600" stroke="rgba(255,255,255,.14)"/><path class="rl-line" d="M10 228 C90 222 120 196 190 188 S270 168 310 138 S410 122 450 84 S540 30 590 14" stroke="url(#rlG)" stroke-width="6" stroke-linecap="round"/></svg>';
@@ -626,6 +628,9 @@
       svg.appendChild(g); beat(500 + i * 430, 'sparkle', g); fx(g, [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], 650, EP, 500 + i * 430);
     });
     var cta = layer(s, 90); cta.innerHTML = '<a class="rl-cta" href="#tasks" data-rl-sfx="click">Join the airdrop <i class="fa-solid fa-arrow-right"></i></a>';
+    var outro = mk('div', 'VIBEZ <span style="color:#00c2ff">✦</span> STAY IN THE VIBE', layer(s, 100),
+      'position:absolute;bottom:52px;left:50%;transform:translateX(-50%);font:800 clamp(.58rem,1.7vw,.78rem) ui-monospace,Menlo,monospace;letter-spacing:.2em;color:rgba(255,255,255,.78);white-space:nowrap;text-shadow:0 0 18px rgba(0,194,255,.55)');
+    fx(outro, [{opacity:0,transform:'translate(-50%,14px) scale(.92)'},{opacity:1,transform:'translate(-50%,0) scale(1)'}], 850, EP, 4650);
     var link = cta.querySelector('.rl-cta');
     link.innerHTML = 'Join the airdrop <i class="fa-solid fa-arrow-right"></i><svg class="rl-cursor" viewBox="0 0 34 42" aria-hidden="true"><path d="M3 2 L3 32 L11 24 L17 39 L23 36 L17 21 L29 21 Z" fill="#fff" stroke="#101018" stroke-width="2.6" stroke-linejoin="round"/></svg>';
     fx(cta, [{ transform: 'translateY(46px) rotateX(60deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1000, EP, 2400);
