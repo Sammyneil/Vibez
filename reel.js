@@ -439,7 +439,7 @@
     fx(phone, [{ transform: 'rotateY(85deg) rotateX(10deg) translateY(80px)', opacity: 0 }, { transform: 'rotateY(-16deg) rotateX(5deg)', opacity: 1 }], 1500, EO);
     fx(phone, [{ transform: 'rotateY(-16deg) rotateX(5deg)' }, { transform: 'rotateY(-4deg) rotateX(2deg)' }], 2600, 'ease-in-out', 1500, { fill: 'forwards', iterations: Infinity, direction: 'alternate' });
     var msgs = mk('rl-msgs', null, phone);
-    [['gm 👋 wen airdrop?', '', 1100], ['finish the 6 tasks 🪂', ' me', 1800], ['and then?', '', 2400], ['wallet in. vibes on. ✅', ' me', 2900]].forEach(function (m) {
+    [['gm 👋 wen airdrop?', '', 1100], ['Finish all tasks 🪂', ' me', 1800], ['and then?', '', 2400], ['wallet in. vibes on. ✅', ' me', 2900]].forEach(function (m) {
       var a = layer(msgs, 36, m[1] ? 'align-self:flex-end' : 'align-self:flex-start'), b = sfxNode(mk('rl-b' + m[1], String(m[0]), a), 'click');
       beat(Number(m[2]), 'message_send', b);
       fx(b, [{ transform: 'translateY(26px) scale(.55)', opacity: 0 }, { transform: 'none', opacity: 1 }], 800, EP, Number(m[2]));
