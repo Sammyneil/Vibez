@@ -113,30 +113,45 @@
     for (var i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
     return audioCtx;
   }
-  function playSfx(kind) {
+  function playSfx(kind, volume, playbackRate) {
     if (!sfxEnabled) return;
-    var ctx = initAudio();
-    if (!ctx) return;
+    var ctx = initAudio(); if (!ctx) return;
     if (ctx.state === 'suspended') ctx.resume();
-    var now = ctx.currentTime, gain = ctx.createGain();
-    gain.connect(ctx.destination);
-    if (kind === 'whoosh') {
-      var src = ctx.createBufferSource(), filter = ctx.createBiquadFilter();
-      src.buffer = noiseBuffer; filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(420, now); filter.frequency.exponentialRampToValueAtTime(2600, now + 0.19);
-      gain.gain.setValueAtTime(0.0001, now); gain.gain.linearRampToValueAtTime(0.075, now + 0.055); gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
-      src.connect(filter); filter.connect(gain); src.start(now); src.stop(now + 0.26);
-    } else {
-      var osc = ctx.createOscillator();
-      osc.type = kind === 'tick' ? 'sine' : 'triangle';
-      osc.frequency.setValueAtTime(kind === 'tick' ? 1480 : 980, now);
-      osc.frequency.exponentialRampToValueAtTime(kind === 'tick' ? 760 : 360, now + (kind === 'tick' ? 0.035 : 0.065));
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(kind === 'tick' ? 0.035 : 0.06, now + 0.004);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + (kind === 'tick' ? 0.045 : 0.085));
-      osc.connect(gain); osc.start(now); osc.stop(now + 0.09);
+    var now = ctx.currentTime, amp = Math.max(0, Math.min(1, volume == null ? 0.8 : volume));
+    var rate = Math.max(0.5, Math.min(2, playbackRate || 1));
+    function env(g, peak, attack, decay) {
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(Math.max(0.0002, peak * amp), now + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + decay);
     }
-    gain.addEventListener('ended', function () { gain.disconnect(); }, { once: true });
+    function tone(freq, endFreq, wave, peak, duration) {
+      var osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = wave || 'triangle';
+      osc.frequency.setValueAtTime(Math.max(20, freq * rate), now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq * rate), now + duration);
+      env(g, peak, 0.006, duration);
+      osc.connect(g); g.connect(ctx.destination); osc.start(now); osc.stop(now + duration + 0.01);
+    }
+    function noise(low, high, duration, peak, q) {
+      var src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = noiseBuffer; filter.type = 'bandpass'; filter.Q.value = q || 0.8;
+      filter.frequency.setValueAtTime(low, now);
+      filter.frequency.exponentialRampToValueAtTime(high, now + duration * 0.8);
+      env(g, peak, 0.025, duration);
+      src.connect(filter); filter.connect(g); g.connect(ctx.destination);
+      src.start(now); src.stop(now + duration + 0.01);
+    }
+    switch (kind) {
+      case 'whoosh': noise(360, 3200, 0.28, 0.09, 0.55); break;
+      case 'bass_drop': tone(92, 34, 'sine', 0.34, 0.42); tone(54, 28, 'triangle', 0.2, 0.32); noise(90, 900, 0.16, 0.12, 0.45); break;
+      case 'key_impact': tone(880, 190, 'triangle', 0.16, 0.13); tone(1320, 620, 'sine', 0.08, 0.075); break;
+      case 'stamp_thud': tone(118, 42, 'sine', 0.3, 0.2); noise(110, 520, 0.12, 0.16, 0.7); break;
+      case 'ui_pop': tone(720, 1180, 'sine', 0.12, 0.075); break;
+      case 'counter_tick': tone(1640, 980, 'sine', 0.07, 0.042); break;
+      case 'card_flip': noise(850, 2400, 0.16, 0.11, 1.8); tone(620, 420, 'triangle', 0.045, 0.11); break;
+      case 'chord_resolve': tone(392, 392, 'sine', 0.09, 0.48); tone(494, 494, 'sine', 0.075, 0.48); tone(587, 587, 'sine', 0.065, 0.48); break;
+      default: tone(980, 480, 'triangle', 0.08, 0.075);
+    }
   }
   function sfxNode(node, kind, atMs) {
     if (!node) return node;
@@ -144,8 +159,93 @@
     if (typeof atMs === 'number') T(atMs, function () { if (node.isConnected) playSfx(kind || 'click'); });
     return node;
   }
+  // Frame-accurate reel timeline: 60fps, 120 BPM, matching the live six-scene edit.
+  var FPS = 60, BPM = 120;
+  function beatsToFrames(beats) { return Math.round(beats * FPS * 60 / BPM); }
+  var REEL_SCENE_MS = [3800, 3600, 3600, 3800, 4600, 4800];
+  var REEL_SCENE_FRAMES = REEL_SCENE_MS.map(function (ms) { return Math.round(ms * FPS / 1000); });
+  var SCENES = {}, frameCursor = 0;
+  ['hook', 'problem', 'proof', 'turn', 'close', 'roadmap'].forEach(function (name, i) {
+    SCENES[name] = { start: frameCursor, end: frameCursor + REEL_SCENE_FRAMES[i] };
+    frameCursor += REEL_SCENE_FRAMES[i];
+  });
+  var TOTAL_REEL_FRAMES = frameCursor; // 1452 frames / 24.2 seconds
+  function cueAtBeat(id, kind, src, sceneStart, beatOffset, options) {
+    options = options || {};
+    return { id: id, kind: kind, src: src,
+      frame: sceneStart + beatsToFrames(beatOffset) + (options.extraFrames || 0),
+      volume: options.volume == null ? 0.8 : options.volume,
+      playbackRate: options.playbackRate || 1 };
+  }
+  function buildCounterTicks(spec) {
+    var cues = [], lastFrame = -Infinity, lastValue = Math.round(spec.fromValue);
+    var gap = spec.minFrameGap == null ? 6 : spec.minFrameGap;
+    for (var f = spec.startFrame; f <= spec.endFrame; f++) {
+      var p = (f - spec.startFrame) / Math.max(1, spec.endFrame - spec.startFrame);
+      var eased = 1 - Math.pow(1 - p, 3);
+      var value = Math.round(spec.fromValue + (spec.toValue - spec.fromValue) * eased);
+      if (value !== lastValue && f - lastFrame >= gap) {
+        cues.push({ id: spec.id + '_' + f, kind: 'counter_tick', src: spec.src,
+          frame: f, volume: spec.volume == null ? 0.24 : spec.volume,
+          playbackRate: 0.94 + p * 0.16 });
+        lastValue = value; lastFrame = f;
+      }
+    }
+    return cues;
+  }
+  function getAllSfxCues() {
+    var cues = [
+      cueAtBeat('hook_drop','bass_drop','generated://bass_drop',SCENES.hook.start,0,{volume:0.9}),
+      cueAtBeat('hook_hit_a','key_impact','generated://key_impact',SCENES.hook.start,0.5,{volume:0.72}),
+      cueAtBeat('hook_hit_b','key_impact','generated://key_impact',SCENES.hook.start,1.5,{volume:0.78}),
+      cueAtBeat('hook_stamp','stamp_thud','generated://stamp_thud',SCENES.hook.start,2.5,{volume:0.95}),
+      cueAtBeat('problem_sweep','whoosh','generated://whoosh',SCENES.problem.start,0,{volume:0.65}),
+      cueAtBeat('problem_pop_a','ui_pop','generated://ui_pop',SCENES.problem.start,2,{volume:0.62}),
+      cueAtBeat('problem_pop_b','ui_pop','generated://ui_pop',SCENES.problem.start,2.75,{volume:0.68}),
+      cueAtBeat('problem_pop_c','ui_pop','generated://ui_pop',SCENES.problem.start,3.5,{volume:0.72}),
+      cueAtBeat('proof_sweep','whoosh','generated://whoosh',SCENES.proof.start,0,{volume:0.7}),
+      cueAtBeat('turn_flip','card_flip','generated://card_flip',SCENES.turn.start,2,{volume:0.82}),
+      cueAtBeat('turn_resolve','chord_resolve','generated://chord_resolve',SCENES.turn.start,2.5,{volume:0.75}),
+      cueAtBeat('close_sweep','whoosh','generated://whoosh',SCENES.close.start,0,{volume:0.72}),
+      cueAtBeat('close_stamp','stamp_thud','generated://stamp_thud',SCENES.close.start,7,{volume:0.92}),
+      cueAtBeat('roadmap_trace','whoosh','generated://whoosh',SCENES.roadmap.start,0,{volume:0.62}),
+      cueAtBeat('roadmap_mark_1','counter_tick','generated://counter_tick',SCENES.roadmap.start,1,{volume:0.34}),
+      cueAtBeat('roadmap_mark_2','counter_tick','generated://counter_tick',SCENES.roadmap.start,1.75,{volume:0.34}),
+      cueAtBeat('roadmap_mark_3','counter_tick','generated://counter_tick',SCENES.roadmap.start,2.5,{volume:0.34}),
+      cueAtBeat('roadmap_mark_4','counter_tick','generated://counter_tick',SCENES.roadmap.start,3.25,{volume:0.34}),
+      cueAtBeat('roadmap_cta','key_impact','generated://key_impact',SCENES.roadmap.start,5,{volume:0.75})
+    ];
+    // Supply count-up in Scene 04: 300ms lead-in, 1900ms duration.
+    var start = SCENES.turn.start + Math.round(300 * FPS / 1000);
+    return cues.concat(buildCounterTicks({id:'supply_count',startFrame:start,
+      endFrame:start + Math.round(1900 * FPS / 1000),fromValue:0,toValue:1000000000,
+      src:'generated://counter_tick',volume:0.22,minFrameGap:6}))
+      .filter(function (cue) { return cue.frame >= 0 && cue.frame < TOTAL_REEL_FRAMES; })
+      .sort(function (a,b) { return a.frame - b.frame; });
+  }
+  function frameToTimecode(frame, fps) {
+    fps = fps || FPS; var sec = frame / fps;
+    return String(Math.floor(sec / 60)).padStart(2,'0') + ':' +
+      String(Math.floor(sec % 60)).padStart(2,'0') + ':' +
+      String(frame % fps).padStart(2,'0');
+  }
+  var ALL_SFX_CUES = getAllSfxCues(), cueTimers = [];
+  function clearCueTimers() { cueTimers.forEach(clearTimeout); cueTimers = []; }
+  function scheduleSceneCues(index, sceneNode) {
+    clearCueTimers();
+    var names = ['hook','problem','proof','turn','close','roadmap'], scene = SCENES[names[index]];
+    if (!scene) return;
+    ALL_SFX_CUES.forEach(function (cue) {
+      if (cue.frame < scene.start || cue.frame >= scene.end) return;
+      var delay = (cue.frame - scene.start) * 1000 / FPS;
+      cueTimers.push(setTimeout(function () {
+        if (sceneNode && sceneNode.isConnected) playSfx(cue.kind, cue.volume, cue.playbackRate);
+      }, delay));
+    });
+  }
   function beat(atMs, kind, node) {
-    T(atMs, function () { if (!node || node.isConnected) playSfx(kind); });
+    var frame = Math.round(atMs * FPS / 1000);
+    T(frame * 1000 / FPS, function () { if (!node || node.isConnected) playSfx(kind, 0.72, 1); });
   }
   function typeText(node, text, speed, done) {
     var i = 0;
@@ -162,8 +262,6 @@
       var p = Math.min((ts - t0) / ms, 1);
       var e = p >= 1 ? 1 : 1 - Math.pow(2, -10 * p);
       node.textContent = Math.round(from + (to - from) * e).toLocaleString('en-US');
-      var tickBucket = Math.min(12, Math.floor(p * 12));
-      if (tickBucket !== node._rlTickBucket) { node._rlTickBucket = tickBucket; playSfx('tick'); }
       if (p < 1) requestAnimationFrame(f);
     });
   }
@@ -321,7 +419,7 @@
     fx(cta, [{ transform: 'translateY(46px) rotateX(60deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1000, EP, 2400);
   }
 
-  var SC = [{ fn: scene1, ms: 3800 }, { fn: scene2, ms: 3600 }, { fn: scene3, ms: 3600 }, { fn: scene4, ms: 3800 }, { fn: scene5, ms: 4600 }, { fn: scene6, ms: 4800 }];
+  var SC = [{ fn: scene1, ms: REEL_SCENE_MS[0] }, { fn: scene2, ms: REEL_SCENE_MS[1] }, { fn: scene3, ms: REEL_SCENE_MS[2] }, { fn: scene4, ms: REEL_SCENE_MS[3] }, { fn: scene5, ms: REEL_SCENE_MS[4] }, { fn: scene6, ms: REEL_SCENE_MS[5] }];
   var cur = null, idx = -1, paused = false, holding = false, visible = false, started = false;
   var segs = SC.map(function (x, i) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'rl-seg'; b.setAttribute('aria-label', 'Go to scene ' + (i + 1)); b.innerHTML = '<span></span>';
@@ -329,9 +427,9 @@
     b.addEventListener('click', function () { holding = false; go(i); }); barEl.appendChild(b); return b.firstChild;
   });
   function go(n) {
-    clearT();
+    clearT(); clearCueTimers();
     var i = (n + SC.length) % SC.length, s = mk('rl-scene', null, world);
-    SC[i].fn(s); beat(0, 'whoosh', s); fx(s, [{ transform: 'translateX(9%) rotateY(58deg) translateZ(-420px) scale(.92)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1000, EO);
+    SC[i].fn(s); scheduleSceneCues(i, s); fx(s, [{ transform: 'translateX(9%) rotateY(58deg) translateZ(-420px) scale(.92)', opacity: 0 }, { transform: 'none', opacity: 1 }], 1000, EO);
     if (cur) { var old = cur, out = fx(old, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(-10%) rotateY(-52deg) translateZ(-420px) scale(.9)', opacity: 0 }], 520, EI); out.onfinish = function () { old.remove(); }; }
     cur = s; idx = i; numEl.textContent = '0' + (i + 1);
     segs.forEach(function (sp, j) {
@@ -362,6 +460,6 @@
   new IntersectionObserver(function (entries) {
     visible = entries[0].isIntersecting;
     if (visible) { if (!started) { started = true; go(0); } else if (!paused) { holding = false; go(idx); } loop(); }
-    else clearT();
+    else { clearT(); clearCueTimers(); }
   }, { threshold: 0.3 }).observe(wrap);
 })();
