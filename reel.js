@@ -198,7 +198,7 @@
     return audioCtx;
   }
   function playSfx(kind, volume, playbackRate) {
-    if (!sfxEnabled || (mixAudio && kind !== 'type_tick' && kind !== 'imessage')) return;
+    if (!sfxEnabled || (mixAudio && kind !== 'type_tick' && kind !== 'imessage' && kind !== 'money_bag')) return;
     var ctx = initAudio(); if (!ctx) return;
     if (ctx.state === 'suspended') ctx.resume();
     var now = ctx.currentTime, amp = Math.max(0, Math.min(1.6, (volume == null ? 0.8 : volume) * 1.6)); // +4.1dB SFX lift, headroom retained
@@ -238,6 +238,20 @@
           g.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.095 * amp), start + 0.009);
           g.gain.exponentialRampToValueAtTime(0.0001, start + 0.19);
           osc.connect(g); g.connect(ctx.destination); osc.start(start); osc.stop(start + 0.205);
+        });
+        break;
+      case 'money_bag':
+        // Coin-like cash chime as the ELIGIBLE stamp lands.
+        tone(190, 95, 'sine', 0.16, 0.22);
+        [987.77, 1318.51, 1760, 2349.32].forEach(function (freq, i) {
+          var start = now + i * 0.045, osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = i === 0 ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(freq, start);
+          osc.frequency.exponentialRampToValueAtTime(freq * 0.985, start + 0.24);
+          g.gain.setValueAtTime(0.0001, start);
+          g.gain.exponentialRampToValueAtTime(Math.max(0.0002, (0.075 - i * 0.009) * amp), start + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, start + 0.29 + i * 0.025);
+          osc.connect(g); g.connect(ctx.destination); osc.start(start); osc.stop(start + 0.34);
         });
         break;
       case 'sparkle': tone(1480, 2100, 'sine', 0.07, 0.18); tone(1980, 2460, 'sine', 0.035, 0.14); break;
@@ -496,11 +510,11 @@
     var msgs = mk('rl-msgs', null, phone);
     [['gm 👋 wen airdrop?', '', 1100], ['Finish all tasks 🪂', ' me', 1800], ['and then?', '', 2400], ['wallet in. vibes on. ✅', ' me', 2900]].forEach(function (m) {
       var a = layer(msgs, 36, m[1] ? 'align-self:flex-end' : 'align-self:flex-start'), b = sfxNode(mk('rl-b' + m[1], String(m[0]), a), 'click');
-      beat(Number(m[2]), Number(m[2]) === 1100 ? 'imessage' : 'message_send', b);
+      beat(Number(m[2]), 'imessage', b);
       fx(b, [{ transform: 'translateY(26px) scale(.55)', opacity: 0 }, { transform: 'none', opacity: 1 }], 800, EP, Number(m[2]));
     });
     var stamp = sfxNode(mk('rl-stamp', 'ELIGIBLE', layer(phone, 80, 'position:absolute;right:-22px;bottom:60px')), 'click');
-    beat(3500, 'soft_thump', stamp);
+    beat(3500, 'money_bag', stamp);
     fx(stamp, [{ transform: 'scale(2.8) rotate(-32deg)', opacity: 0 }, { transform: 'scale(1) rotate(-12deg)', opacity: 1 }], 700, EP, 3500);
   }
 
