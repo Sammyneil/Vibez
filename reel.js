@@ -195,7 +195,7 @@
     return audioCtx;
   }
   function playSfx(kind, volume, playbackRate) {
-    if (!sfxEnabled || mixAudio) return;
+    if (!sfxEnabled || (mixAudio && kind !== 'type_tick')) return;
     var ctx = initAudio(); if (!ctx) return;
     if (ctx.state === 'suspended') ctx.resume();
     var now = ctx.currentTime, amp = Math.max(0, Math.min(1.6, (volume == null ? 0.8 : volume) * 1.6)); // +4.1dB SFX lift, headroom retained
@@ -337,7 +337,9 @@
   function typeText(node, text, speed, done) {
     var i = 0;
     (function step() {
+      var character = text.charAt(i);
       node.textContent = text.slice(0, i);
+      if (character && !/\\s/.test(character)) playSfx('type_tick', 0.28, 0.92 + Math.random() * 0.16);
       if (i++ < text.length) T(speed + Math.random() * 22, step);
       else if (done) done();
     })();
