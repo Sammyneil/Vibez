@@ -233,23 +233,74 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const response = await fetch(
-      supabaseUrl + '/rest/v1/airdrop_entries?on_conflict=wallet_address',
-      {
-        method: 'POST',
-        headers: {
-          apikey: apiKey,
-          ...(apiKey.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + apiKey }),
-          'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates,return=representation'
-        },
-        body: JSON.stringify(record)
+    const insertResponse = await fetch(supabaseUrl + '/rest/v1/airdrop_entries', {
+      method: 'POST',
+      headers: {
+        apikey: apiKey,
+        ...(apiKey.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + apiKey }),
+        'Content-Type': 'application/json',
+        Prefer: 'return=representation'
+      },
+      body: JSON.stringify(record)
+    });
+
+    if (!insertResponse.ok) {
+      // Resolve a duplicate only when both the wallet and OAuth X identity
+      // already belong to the same participant. Never upsert across identities.
+      if (insertResponse.status !== 409) {
+        console.error('Airdrop storage request failed with status:', insertResponse.status);
+        return res.status(502).json({ ok: false, error: 'We could not save your entry. Please try again later.' });
       }
-    );
-    if (!response.ok) {
-      console.error('Airdrop storage request failed with status:', response.status);
-      return res.status(502).json({ ok: false, error: 'We could not save your entry. Please try again later.' });
+      const existingResponse = await fetch(
+        supabaseUrl + '/rest/v1/airdrop_entries?select=id,x_user_id,wallet_address&or=(wallet_address.eq.' +
+          encodeURIComponent(walletAddress) + ',x_user_id.eq.' + encodeURIComponent(xSession.x_user_id) + ')',
+        {
+          headers: {
+            apikey: apiKey,
+            ...(apiKey.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + apiKey })
+          }
+        }
+      );
+      if (!existingResponse.ok) {
+        console.error('Could not resolve duplicate participant entry:', existingResponse.status);
+        return res.status(503).json({ ok: false, error: 'We could not safely check your existing entry. Please try again.' });
+      }
+      const existingRows = await existingResponse.json();
+      const existing = Array.isArray(existingRows) ? existingRows : [];
+      const sameEntry = existing.find(row =>
+        row.x_user_id === xSession.x_user_id && row.wallet_address === walletAddress
+      );
+      const identityConflict = existing.some(row =>
+        row.x_user_id !== xSession.x_user_id || row.wallet_address !== walletAddress
+      );
+      if (!sameEntry || identityConflict) {
+        return res.status(409).json({ ok: false, error: 'This wallet or X account is already linked to a different entry.' });
+      }
+      const updateResponse = await fetch(
+        supabaseUrl + '/rest/v1/airdrop_entries?id=eq.' + encodeURIComponent(sameEntry.id) +
+          '&x_user_id=eq.' + encodeURIComponent(xSession.x_user_id) +
+          '&wallet_address=eq.' + encodeURIComponent(walletAddress),
+        {
+          method: 'PATCH',
+          headers: {
+            apikey: apiKey,
+            ...(apiKey.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + apiKey }),
+            'Content-Type': 'application/json',
+            Prefer: 'return=representation'
+          },
+          body: JSON.stringify(record)
+        }
+      );
+      if (!updateResponse.ok) {
+        console.error('Existing participant update failed:', updateResponse.status);
+        return res.status(502).json({ ok: false, error: 'We could not update your existing entry. Please try again later.' });
+      }
+      const updatedRows = await updateResponse.json();
+      if (!Array.isArray(updatedRows) || !updatedRows.length) {
+        return res.status(409).json({ ok: false, error: 'Your participant entry changed during submission. Please retry.' });
+      }
     }
+
     // Referral attribution is bound to the authenticated X identity and the
     // already-persisted, server-verified participant entry. First referral wins.
     const referralCode = typeof body.referralCode === 'string' && /^[A-Za-z0-9_]{1,15}$/.test(body.referralCode)
