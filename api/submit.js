@@ -204,8 +204,7 @@ module.exports = async function handler(req, res) {
     x_follow_verified: true,
     x_like_verified: true,
     x_repost_verified: true,
-    consent_at: new Date().toISOString(),
-    referral_code: typeof body.referralCode === 'string' && /^[A-Za-z0-9_]{1,15}$/.test(body.referralCode) ? body.referralCode : null
+    consent_at: new Date().toISOString()
   };
 
   try {
