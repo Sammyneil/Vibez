@@ -107,8 +107,10 @@ module.exports = async function handler(req, res) {
   if (!telegramToken || !isValidTelegramLogin(body.telegramAuth, telegramToken)) {
     return res.status(401).json({ ok: false, error: 'Please complete Telegram verification again before submitting.' });
   }
-  const supabaseUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
-  const secretKey = process.env.SUPABASE_SECRET_KEY || '';
+  // Participant entries, rate limits and referrals use isolated preview storage when configured.
+  // X OAuth session/cache storage remains on its separate VIBEZ_OAUTH_* configuration.
+  const supabaseUrl = (process.env.VIBEZ_STAGING_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
+  const secretKey = process.env.VIBEZ_STAGING_SUPABASE_SECRET_KEY || process.env.SUPABASE_SECRET_KEY || '';
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   const apiKey = secretKey || serviceRoleKey;
   const rateLimitSecret = process.env.RATE_LIMIT_SECRET || apiKey;
