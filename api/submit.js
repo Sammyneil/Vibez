@@ -214,7 +214,7 @@ module.exports = async function handler(req, res) {
         method: 'POST',
         headers: {
           apikey: apiKey,
-          ...(secretKey ? {} : { Authorization: 'Bearer ' + apiKey }),
+          ...(apiKey.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + apiKey }),
           'Content-Type': 'application/json',
           Prefer: 'resolution=merge-duplicates,return=representation'
         },
