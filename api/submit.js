@@ -225,7 +225,35 @@ module.exports = async function handler(req, res) {
       console.error('Airdrop storage request failed with status:', response.status);
       return res.status(502).json({ ok: false, error: 'We could not save your entry. Please try again later.' });
     }
-    return res.status(200).json({ ok: true, submittedAt: record.consent_at });
+    // Referral attribution is bound to the authenticated X identity and the
+    // already-persisted, server-verified participant entry. First referral wins.
+    const referralCode = typeof body.referralCode === 'string' && /^[A-Za-z0-9_]{1,15}$/.test(body.referralCode)
+      ? body.referralCode : '';
+    let referralCredited = false;
+    if (referralCode) {
+      try {
+        const referralResponse = await fetch(supabaseUrl + '/rest/v1/rpc/vibez_register_referral', {
+          method: 'POST',
+          headers: {
+            apikey: apiKey,
+            ...(secretKey ? {} : { Authorization: 'Bearer ' + apiKey }),
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            p_referred_x_user_id: xSession.x_user_id,
+            p_referrer_username: referralCode
+          })
+        });
+        if (!referralResponse.ok) {
+          console.error('Referral attribution failed with status:', referralResponse.status);
+        } else {
+          referralCredited = (await referralResponse.json()) === true;
+        }
+      } catch (referralError) {
+        console.error('Referral attribution request failed:', referralError && referralError.message);
+      }
+    }
+    return res.status(200).json({ ok: true, submittedAt: record.consent_at, referralCredited });
   } catch (error) {
     console.error('Airdrop storage request failed:', error && error.message);
     return res.status(502).json({ ok: false, error: 'We could not reach participant storage. Please try again later.' });

@@ -476,7 +476,8 @@
         walletAddress: walletAddress,
         commentUrl: commentUrl,
         consent: true,
-        telegramAuth: telegramAuth
+        telegramAuth: telegramAuth,
+        referralCode: (function () { try { return localStorage.getItem('vibez_ref') || ''; } catch (e) { return ''; } })()
       })
     }).then(function (response) {
       return response.json().then(function (data) {
