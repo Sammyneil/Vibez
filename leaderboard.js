@@ -21,7 +21,24 @@ slot.appendChild(band);
 function reward(rank){return (rank<=100?'$'+USD[rank-1].toFixed(2)+' · ':'')+TOK[rank-1].toLocaleString('en-US')+' $VIBEZ';}
 function load(){fetch('/api/leaderboard',{credentials:'same-origin'}).then(function(r){if(!r.ok)throw Error();return r.json();}).then(function(d){document.getElementById('lb-total').textContent=(d.total||0).toLocaleString();var html='';(d.rows||[]).forEach(function(row,i){html+='<div class="lb-row"><span class="lb-rank">'+(i+1)+'</span><div class="lb-user"><b>@'+safe(row.u)+'</b><small>'+row.r+' verified referrals</small></div><div class="lb-reward">'+reward(i+1)+'</div></div>';});document.getElementById('lb-rows').innerHTML=html||'<p style="padding:18px">No verified participants yet. Be the first to qualify.</p>';if(d.me)document.getElementById('lb-status').textContent='Your current rank: #'+d.me.rank+' · '+d.me.refs+' referrals.';}).catch(function(){document.getElementById('lb-rows').innerHTML='<p style="padding:18px">Leaderboard temporarily unavailable. Please refresh shortly.</p>';});}
 function safe(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function init(){fetch('/api/x-auth/status',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(s){var status=document.getElementById('lb-status'),box=document.getElementById('lb-refbox');if(!s.connected){status.textContent='Connect your X account and submit your verified airdrop entry to unlock a referral link.';return;}var url=SITE+'/?ref='+encodeURIComponent(s.username);status.textContent='Connected as @'+s.username+'. Submit your verified entry to activate your leaderboard profile.';var input=document.createElement('input');input.readOnly=true;input.value=url;input.setAttribute('aria-label','Your referral link');var copy=document.createElement('button');copy.textContent='Copy link';copy.onclick=function(){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(function(){copy.textContent='Copied ✓';}).catch(function(){input.select();});else{input.select();}};var share=document.createElement('a');share.href='https://x.com/intent/tweet?text='+encodeURIComponent('I am climbing the $VIBEZ leaderboard ⚡ Join me: '+url);share.target='_blank';share.rel='noopener noreferrer';share.textContent='Share on X';share.className='tk-btn';box.append(input,copy,share);}).catch(function(){document.getElementById('lb-status').textContent='Could not check your X session. Refresh to retry.';});}
+function init(){
+Promise.all([
+ fetch('/api/x-auth/status',{credentials:'same-origin'}).then(function(r){if(!r.ok)throw Error();return r.json();}),
+ fetch('/api/leaderboard',{credentials:'same-origin'}).then(function(r){if(!r.ok)throw Error();return r.json();})
+]).then(function(results){
+ var session=results[0],board=results[1],status=document.getElementById('lb-status'),box=document.getElementById('lb-refbox');
+ if(!session.connected){status.textContent='Connect your X account and submit your verified airdrop entry to unlock a referral link.';return;}
+ if(!board.me){status.textContent='Connected as @'+safe(session.username)+'. Complete and submit your verified airdrop entry to activate your referral link.';return;}
+ var url=SITE+'/?ref='+encodeURIComponent(session.username);
+ status.textContent='Active as @'+safe(session.username)+'. Your current rank: #'+board.me.rank+' · '+board.me.refs+' verified referrals.';
+ var input=document.createElement('input');input.readOnly=true;input.value=url;input.setAttribute('aria-label','Your referral link');
+ var copy=document.createElement('button');copy.textContent='Copy link';copy.onclick=function(){
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(function(){copy.textContent='Copied ✓';}).catch(function(){input.select();copy.textContent='Select link to copy';});}
+  else{input.select();copy.textContent='Select link to copy';}
+ };
+ var share=document.createElement('a');share.href='https://x.com/intent/tweet?text='+encodeURIComponent('I am climbing the $VIBEZ leaderboard ⚡ Join me: '+url);share.target='_blank';share.rel='noopener noreferrer';share.textContent='Share on X';share.className='tk-btn';box.append(input,copy,share);
+}).catch(function(){document.getElementById('lb-status').textContent='Could not check your X session or leaderboard eligibility. Refresh to retry.';});
+}
 var ladder=document.getElementById('lb-ladder');document.getElementById('lb-ladder-toggle').addEventListener('click',function(){ladder.hidden=!ladder.hidden;if(!ladder.dataset.ready){var h='<table><thead><tr><th>Rank</th><th>USD</th><th>$VIBEZ</th></tr></thead><tbody>';for(var i=1;i<=300;i++)h+='<tr><td>#'+i+'</td><td>'+(i<=100?'$'+USD[i-1].toFixed(2):'—')+'</td><td>'+TOK[i-1].toLocaleString('en-US')+'</td></tr>';ladder.innerHTML=h+'</tbody></table>';ladder.dataset.ready='1';}});
 init();load();setInterval(load,30000);
 })();
