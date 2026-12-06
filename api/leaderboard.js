@@ -6,8 +6,9 @@ const MAX_PAGES = 20;
 
 function config() {
   return {
-    url: (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, ''),
-    key: process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+    // Isolated participant/leaderboard storage for this preview branch; production keeps its existing variables.
+    url: (process.env.VIBEZ_STAGING_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, ''),
+    key: process.env.VIBEZ_STAGING_SUPABASE_SECRET_KEY || process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || ''
   };
 }
 
