@@ -322,11 +322,13 @@ module.exports = async function handler(req, res) {
         });
         if (!referralResponse.ok) {
           console.error('Referral attribution failed with status:', referralResponse.status);
+          return res.status(503).json({ ok: false, error: 'Your entry was saved, but referral attribution is temporarily unavailable. Please submit again to retry safely.' });
         } else {
           referralCredited = (await referralResponse.json()) === true;
         }
       } catch (referralError) {
         console.error('Referral attribution request failed:', referralError && referralError.message);
+        return res.status(503).json({ ok: false, error: 'Your entry was saved, but referral attribution is temporarily unavailable. Please submit again to retry safely.' });
       }
     }
     return res.status(200).json({ ok: true, submittedAt: record.consent_at, referralCredited, referralPending: !!referralCode && !referralCredited });
