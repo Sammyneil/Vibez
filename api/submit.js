@@ -133,7 +133,7 @@ module.exports = async function handler(req, res) {
       headers: {
         apikey: apiKey,
         // New sb_secret_* API keys are not JWTs and must not be sent as Bearer tokens.
-        ...(secretKey ? {} : { Authorization: 'Bearer ' + apiKey }),
+        ...(apiKey.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + apiKey }),
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
@@ -204,7 +204,8 @@ module.exports = async function handler(req, res) {
     x_follow_verified: true,
     x_like_verified: true,
     x_repost_verified: true,
-    consent_at: new Date().toISOString()
+    consent_at: new Date().toISOString(),
+    referral_code: typeof body.referralCode === 'string' && /^[A-Za-z0-9_]{1,15}$/.test(body.referralCode) ? body.referralCode : null
   };
 
   try {
