@@ -208,6 +208,31 @@ module.exports = async function handler(req, res) {
   };
 
   try {
+    const identityHeaders = {
+      apikey: apiKey,
+      ...(apiKey.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + apiKey })
+    };
+    const [walletCheck, xUserCheck] = await Promise.all([
+      fetch(supabaseUrl + '/rest/v1/airdrop_entries?select=x_user_id,wallet_address&wallet_address=eq.' + encodeURIComponent(walletAddress) + '&limit=1', { headers: identityHeaders }),
+      fetch(supabaseUrl + '/rest/v1/airdrop_entries?select=x_user_id,wallet_address&x_user_id=eq.' + encodeURIComponent(xSession.x_user_id) + '&limit=1', { headers: identityHeaders })
+    ]);
+    if (!walletCheck.ok || !xUserCheck.ok) {
+      console.error('Participant identity preflight failed:', walletCheck.status, xUserCheck.status);
+      return res.status(503).json({ ok: false, error: 'We could not safely check your existing entry. Please try again.' });
+    }
+    const [walletRows, xUserRows] = await Promise.all([walletCheck.json(), xUserCheck.json()]);
+    const walletEntry = Array.isArray(walletRows) ? walletRows[0] : null;
+    const xEntry = Array.isArray(xUserRows) ? xUserRows[0] : null;
+    if ((walletEntry && walletEntry.x_user_id !== xSession.x_user_id) ||
+        (xEntry && xEntry.wallet_address !== walletAddress)) {
+      return res.status(409).json({ ok: false, error: 'This wallet or X account is already linked to a different entry.' });
+    }
+  } catch (identityError) {
+    console.error('Participant identity preflight failed:', identityError && identityError.message);
+    return res.status(503).json({ ok: false, error: 'We could not safely check your existing entry. Please try again.' });
+  }
+
+  try {
     const response = await fetch(
       supabaseUrl + '/rest/v1/airdrop_entries?on_conflict=wallet_address',
       {
@@ -236,7 +261,7 @@ module.exports = async function handler(req, res) {
           method: 'POST',
           headers: {
             apikey: apiKey,
-            ...(secretKey ? {} : { Authorization: 'Bearer ' + apiKey }),
+            ...(apiKey.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + apiKey }),
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
@@ -253,7 +278,7 @@ module.exports = async function handler(req, res) {
         console.error('Referral attribution request failed:', referralError && referralError.message);
       }
     }
-    return res.status(200).json({ ok: true, submittedAt: record.consent_at, referralCredited });
+    return res.status(200).json({ ok: true, submittedAt: record.consent_at, referralCredited, referralPending: !!referralCode && !referralCredited });
   } catch (error) {
     console.error('Airdrop storage request failed:', error && error.message);
     return res.status(502).json({ ok: false, error: 'We could not reach participant storage. Please try again later.' });
