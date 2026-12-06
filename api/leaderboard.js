@@ -1,6 +1,6 @@
 'use strict';
 const x = require('../lib/x-oauth');
-function config(){return {url:(process.env.SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL||'').replace(/\\/$/,''),key:process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY||''};}
+function config(){return {url:(process.env.SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL||'').replace(/\/$/,''),key:process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY||''};}
 async function db(path){const c=config();if(!c.url||!c.key)throw new Error('Leaderboard storage is not configured.');const r=await fetch(c.url+'/rest/v1/'+path,{headers:{apikey:c.key,...(c.key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+c.key})}});if(!r.ok)throw new Error('Leaderboard storage unavailable ('+r.status+').');return r.json();}
 module.exports=async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
