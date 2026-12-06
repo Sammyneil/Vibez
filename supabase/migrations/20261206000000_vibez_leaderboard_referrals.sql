@@ -1,8 +1,5 @@
 -- Persistent, identity-bound VIBEZ leaderboard referrals.
 -- Apply through Supabase migrations after isolated database validation.
-alter table public.airdrop_entries
-  add column if not exists referral_code text;
-
 create table if not exists public.vibez_referrals (
   id uuid primary key default pg_catalog.gen_random_uuid(),
   referrer_x_user_id text not null,
