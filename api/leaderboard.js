@@ -1,14 +1,14 @@
 'use strict';
 const x = require('../lib/x-oauth');
 function config(){return {url:(process.env.SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL||'').replace(/\\/$/,''),key:process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY||''};}
-async function db(path){const c=config();const r=await fetch(c.url+'/rest/v1/'+path,{headers:{apikey:c.key,...(c.key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+c.key})}});if(!r.ok)throw new Error('Leaderboard storage unavailable ('+r.status+').');return r.json();}
+async function db(path){const c=config();if(!c.url||!c.key)throw new Error('Leaderboard storage is not configured.');const r=await fetch(c.url+'/rest/v1/'+path,{headers:{apikey:c.key,...(c.key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+c.key})}});if(!r.ok)throw new Error('Leaderboard storage unavailable ('+r.status+').');return r.json();}
 module.exports=async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  if(req.method!=='GET'){res.setHeader('Allow','GET');return res.status(405).json({ok:false});}
  try{
   const [entries,refs]=await Promise.all([
-   db('airdrop_entries?select=x_user_id,x_username,created_at&x_follow_verified=eq.true&x_like_verified=eq.true&x_repost_verified=eq.true&order=created_at.asc'),
-   db('vibez_referrals?select=referrer_x_user_id')
+   db('airdrop_entries?select=x_user_id,x_username,created_at&x_follow_verified=eq.true&x_like_verified=eq.true&x_repost_verified=eq.true&order=created_at.asc&limit=10000'),
+   db('vibez_referrals?select=referrer_x_user_id&limit=10000')
   ]);
   const counts={};(refs||[]).forEach(r=>{counts[r.referrer_x_user_id]=(counts[r.referrer_x_user_id]||0)+1;});
   const unique=new Map();(entries||[]).forEach(e=>{if(e.x_user_id&&e.x_username&&!unique.has(e.x_user_id))unique.set(e.x_user_id,e);});
