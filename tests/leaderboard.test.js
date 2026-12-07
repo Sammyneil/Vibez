@@ -38,6 +38,7 @@ test('leaderboard ranks verified referrals and does not expose private fields', 
       : [
           { x_user_id: 'x-1', x_username: 'alpha', created_at: '2026-01-01T00:00:00Z', email: 'private@example.com', wallet_address: 'secret-wallet' },
           { x_user_id: 'x-2', x_username: 'beta', created_at: '2026-01-02T00:00:00Z' },
+          { x_user_id: 'x-3', x_username: 'no_verified_referrals', created_at: '2026-01-02T12:00:00Z' },
           { x_user_id: 'x-1', x_username: 'alpha_duplicate', created_at: '2026-01-03T00:00:00Z' }
         ];
     return { ok: true, status: 200, async json() { return rows; } };
@@ -48,6 +49,7 @@ test('leaderboard ranks verified referrals and does not expose private fields', 
   assert.equal(res.body.ok, true);
   assert.equal(res.body.total, 2);
   assert.deepEqual(res.body.rows, [{ u: 'alpha', r: 2 }, { u: 'beta', r: 1 }]);
+  assert.equal(JSON.stringify(res.body).includes('no_verified_referrals'), false);
   assert.equal(JSON.stringify(res.body).includes('private@example.com'), false);
   assert.equal(JSON.stringify(res.body).includes('secret-wallet'), false);
   assert.equal(calls.length, 2);
