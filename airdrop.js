@@ -52,7 +52,7 @@
     var consent = document.getElementById('tk-consent');
     if (!consent || !consent.checked) return Promise.resolve();
     var values = draftValues();
-    if (!values.email && !values.walletAddress) return Promise.resolve();
+    if (!values.email && !values.walletAddress && !values.commentUrl) return Promise.resolve();
     return fetch('/api/airdrop-draft', {
       method: 'PUT',
       credentials: 'same-origin',
@@ -99,7 +99,7 @@
           if (consent) consent.checked = true;
           render();
           var status = document.getElementById('tk-submit-status');
-          if (status && (draft.email || draft.walletAddress)) status.textContent = 'Your saved draft has been restored. Review your details before submitting.';
+          if (status && (draft.email || draft.walletAddress || draft.commentUrl)) status.textContent = 'Your saved draft has been restored. Review your details before submitting.';
         });
       })
       .catch(function () {
