@@ -308,7 +308,11 @@ module.exports = async function handler(req, res) {
     const referralCode = typeof body.referralCode === 'string' && /^[A-Za-z0-9_]{1,15}$/.test(body.referralCode)
       ? body.referralCode : '';
     let referralCredited = false;
-    if (referralCode) {
+    // The preview branch is enabled by its branch-scoped staging database.
+    // Production must explicitly opt in only after its referral migration is applied.
+    const referralsEnabled = Boolean(process.env.VIBEZ_STAGING_SUPABASE_URL) ||
+      process.env.VIBEZ_REFERRALS_ENABLED === 'true';
+    if (referralCode && referralsEnabled) {
       try {
         const referralResponse = await fetch(supabaseUrl + '/rest/v1/rpc/vibez_register_referral', {
           method: 'POST',
