@@ -20,6 +20,16 @@ function validWallet(value) {
   return bytes === 32;
 }
 
+function parseCommentUrl(value, username) {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase().replace(/^(www|mobile)\\./, '');
+    const match = url.pathname.match(/^\\/([A-Za-z0-9_]{1,15})\\/status\\/(\\d{5,25})(?:\\/.*)?$/);
+    return (host === 'x.com' || host === 'twitter.com') && !!match && match[1].toLowerCase() === String(username || '').toLowerCase();
+  } catch { return false; }
+}
+
 function originAllowed(req) {
   const origin = req.headers.origin;
   const host = req.headers.host;
@@ -62,7 +72,8 @@ module.exports = async function handler(req, res) {
         ok: true,
         draft: {
           email: typeof draft.email === 'string' ? draft.email : '',
-          walletAddress: typeof draft.walletAddress === 'string' ? draft.walletAddress : ''
+          walletAddress: typeof draft.walletAddress === 'string' ? draft.walletAddress : '',
+          commentUrl: typeof draft.commentUrl === 'string' ? draft.commentUrl : ''
         },
         updatedAt: row.updated_at,
         expiresAt: row.expires_at
@@ -81,11 +92,13 @@ module.exports = async function handler(req, res) {
     const walletAddress = typeof body.walletAddress === 'string' ? body.walletAddress.trim() : '';
     if (email && (email.length > 254 || !EMAIL_RE.test(email))) return res.status(400).json({ ok: false, error: 'Please provide a valid email address.' });
     if (!validWallet(walletAddress)) return res.status(400).json({ ok: false, error: 'Please provide a valid Solana wallet address.' });
+    const commentUrl = typeof body.commentUrl === 'string' ? body.commentUrl.trim() : '';
+    if (!parseCommentUrl(commentUrl, session.x_username)) return res.status(400).json({ ok: false, error: 'Please provide a valid X reply link from your connected account.' });
     if (!email && !walletAddress) return res.status(400).json({ ok: false, error: 'There is no draft data to save.' });
 
     const now = new Date();
     const expiresAt = new Date(now.getTime() + MAX_DRAFT_AGE_MS).toISOString();
-    const ciphertext = xOAuth.encrypt({ version: 1, email, walletAddress });
+    const ciphertext = xOAuth.encrypt({ version: 1, email, walletAddress, commentUrl });
     await xOAuth.db(table + '?on_conflict=x_user_id', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
