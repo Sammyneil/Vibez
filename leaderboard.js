@@ -37,6 +37,8 @@ function init(){
     else{input.select();copy.textContent='Select link to copy';}
    };
    var share=document.createElement('a');share.href='https://x.com/intent/tweet?text='+encodeURIComponent('I am climbing the $VIBEZ leaderboard ⚡ Join me: '+url);share.target='_blank';share.rel='noopener noreferrer';share.textContent='Share on X';share.className='tk-btn';box.replaceChildren(input,copy,share);
+  }).catch(function(){
+   status.textContent='Connected as @'+safe(session.username)+'. We couldn’t check your leaderboard eligibility just now. Please try again shortly.';
   });
  }).catch(function(){status.textContent='We couldn’t check your X connection just now. Please refresh and try again.';});
 }
