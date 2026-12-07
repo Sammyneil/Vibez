@@ -109,8 +109,8 @@ module.exports = async function handler(req, res) {
   }
   // Participant entries, rate limits and referrals use isolated preview storage when configured.
   // X OAuth session/cache storage remains on its separate VIBEZ_OAUTH_* configuration.
-  const supabaseUrl = (process.env.VIBEZ_STAGING_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
-  const secretKey = process.env.VIBEZ_STAGING_SUPABASE_SECRET_KEY || process.env.SUPABASE_SECRET_KEY || '';
+  const supabaseUrl = (process.env.VIBEZ_STAGING_SUPABASE_URL || process.env.VIBEZ_OAUTH_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
+  const secretKey = process.env.VIBEZ_STAGING_SUPABASE_SECRET_KEY || process.env.VIBEZ_OAUTH_SUPABASE_SECRET_KEY || process.env.SUPABASE_SECRET_KEY || '';
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   const apiKey = secretKey || serviceRoleKey;
   const rateLimitSecret = process.env.RATE_LIMIT_SECRET || apiKey;
