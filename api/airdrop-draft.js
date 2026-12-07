@@ -30,6 +30,30 @@ function parseCommentUrl(value, username) {
   } catch { return false; }
 }
 
+function draftDbConfig() {
+  return {
+    url: (process.env.VIBEZ_STAGING_SUPABASE_URL || '').replace(/\\/$/, ''),
+    key: process.env.VIBEZ_STAGING_SUPABASE_SECRET_KEY || ''
+  };
+}
+
+async function draftDb(path, options = {}) {
+  const config = draftDbConfig();
+  if (!config.url || !config.key) throw new Error('Branch-scoped draft storage is not configured.');
+  const response = await fetch(config.url + '/rest/v1/' + path, {
+    ...options,
+    headers: {
+      apikey: config.key,
+      ...(config.key.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + config.key }),
+      'Content-Type': 'application/json',
+      ...(options.headers || {})
+    }
+  });
+  if (!response.ok) throw new Error('Draft storage returned HTTP ' + response.status + '.');
+  const body = await response.text();
+  return body ? JSON.parse(body) : null;
+}
+
 function originAllowed(req) {
   const origin = req.headers.origin;
   const host = req.headers.host;
@@ -45,7 +69,8 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ ok: false, error: 'Method not allowed.' });
   }
   if (!originAllowed(req)) return res.status(403).json({ ok: false, error: 'Cross-origin draft access is not allowed.' });
-  if (!xOAuth.ready()) return res.status(503).json({ ok: false, error: 'Draft storage is not configured.' });
+  if (!xOAuth.ready()) return res.status(503).json({ ok: false, error: 'X session verification is not configured.' });
+  if (!draftDbConfig().url || !draftDbConfig().key) return res.status(503).json({ ok: false, error: 'Preview draft storage is not configured.' });
 
   let session;
   try {
@@ -60,7 +85,7 @@ module.exports = async function handler(req, res) {
   const table = 'vibez_airdrop_drafts';
   try {
     if (req.method === 'GET') {
-      const rows = await xOAuth.db(table + '?x_user_id=eq.' + encodeURIComponent(userId) + '&select=draft_ciphertext,updated_at,expires_at&limit=1');
+      const rows = await draftDb(table + '?x_user_id=eq.' + encodeURIComponent(userId) + '&select=draft_ciphertext,updated_at,expires_at&limit=1');
       const row = Array.isArray(rows) ? rows[0] : null;
       if (!row || Date.parse(row.expires_at) <= Date.now()) {
         if (row) await xOAuth.db(table + '?x_user_id=eq.' + encodeURIComponent(userId), { method: 'DELETE' });
@@ -99,7 +124,7 @@ module.exports = async function handler(req, res) {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + MAX_DRAFT_AGE_MS).toISOString();
     const ciphertext = xOAuth.encrypt({ version: 1, email, walletAddress, commentUrl });
-    await xOAuth.db(table + '?on_conflict=x_user_id', {
+    await draftDb(table + '?on_conflict=x_user_id', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
       body: JSON.stringify({
