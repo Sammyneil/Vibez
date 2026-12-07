@@ -32,7 +32,7 @@ function parseCommentUrl(value, username) {
 
 function draftDbConfig() {
   return {
-    url: (process.env.VIBEZ_STAGING_SUPABASE_URL || '').replace(/\\/$/, ''),
+    url: (process.env.VIBEZ_STAGING_SUPABASE_URL || '').replace(/\/$/, ''),
     key: process.env.VIBEZ_STAGING_SUPABASE_SECRET_KEY || ''
   };
 }
