@@ -462,7 +462,7 @@
     var consent = document.getElementById('tk-consent');
     if (state.submitted) return;
     if (!TASKS.every(isDone)) {
-      status.textContent = 'Please complete all seven tasks first.';
+      status.textContent = 'Please complete all ' + TASKS.length + ' tasks first.';
       return;
     }
     if (!consent || !consent.checked) {
@@ -486,6 +486,7 @@
         email: email,
         walletAddress: walletAddress,
         commentUrl: commentUrl,
+        commentUrl2: (state.comment2 || {}).value || '',
         consent: true,
         telegramAuth: telegramAuth,
         referralCode: (function () { try { return localStorage.getItem('vibez_ref') || ''; } catch (e) { return ''; } })()
