@@ -13,7 +13,7 @@ module.exports = async function (req, res) {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
     const session = await x.loadSession(req);
     if (!session) return res.status(401).json({ ok: false, connected: false, error: 'Connect your X account first.' });
-    const result = await x.verifyReply(session, String(body.commentUrl || ''));
+    const result = await x.verifyReply(session, String(body.commentUrl || ''), { postId: body.postId });
     if (!result.ok) return res.status(result.status || 400).json({ ok: false, verified: false, error: result.error || 'X did not verify this comment.' });
     return res.status(200).json({ ok: true, verified: true, username: result.username });
   } catch (error) {
