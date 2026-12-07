@@ -42,7 +42,8 @@
   function draftValues() {
     return {
       email: (drafts.email !== undefined ? drafts.email : ((state.email || {}).value || '')).trim(),
-      walletAddress: (drafts.wallet !== undefined ? drafts.wallet : ((state.wallet || {}).value || '')).trim()
+      walletAddress: (drafts.wallet !== undefined ? drafts.wallet : ((state.wallet || {}).value || '')).trim(),
+      commentUrl: (drafts.comment !== undefined ? drafts.comment : ((state.comment || {}).value || '')).trim()
     };
   }
 
@@ -56,7 +57,7 @@
       method: 'PUT',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ consent: true, email: values.email, walletAddress: values.walletAddress })
+      body: JSON.stringify({ consent: true, email: values.email, walletAddress: values.walletAddress, commentUrl: values.commentUrl })
     }).then(function (response) {
       return response.json().then(function (data) {
         if (!response.ok || !data.ok) throw new Error(data.error || 'Draft could not be saved.');
@@ -89,6 +90,7 @@
             state.email = { value: draft.email, saved: true };
             drafts.email = draft.email;
           }
+          if (typeof draft.commentUrl === 'string' && draft.commentUrl && !(state.comment && state.comment.verified)) drafts.comment = draft.commentUrl;
           if (typeof draft.walletAddress === 'string' && draft.walletAddress) {
             state.wallet = { value: draft.walletAddress, saved: true };
             drafts.wallet = draft.walletAddress;
@@ -621,7 +623,7 @@
     var card = input.closest('.tk-task');
     if (!card) return;
     var id = card.getAttribute('data-id');
-    if (id === 'email' || id === 'wallet') {
+    if (id === 'email' || id === 'wallet' || id === 'comment') {
       drafts[id] = input.value;
       queueDraftSave();
     }
