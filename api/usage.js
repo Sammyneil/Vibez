@@ -35,7 +35,8 @@ module.exports = async function handler(req, res) {
     const spent = Number(current.spent_usd || 0);
     return res.status(200).json({
       spentUSD: Number(spent.toFixed(3)),
-      remainingUSD: Number((5 - spent).toFixed(3)),
+      budgetUSD: 7,
+      remainingUSD: Number((7 - spent).toFixed(3)),
       lists,
       commentsCached: Object.keys(current.comments || {}).length,
       verifiedChecks: Object.keys(current.done || {}).length
