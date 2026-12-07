@@ -7,8 +7,8 @@ const MAX_PAGES = 20;
 function config() {
   return {
     // Isolated participant/leaderboard storage for this preview branch; production keeps its existing variables.
-    url: (process.env.VIBEZ_STAGING_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, ''),
-    key: process.env.VIBEZ_STAGING_SUPABASE_SECRET_KEY || process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+    url: (process.env.VIBEZ_STAGING_SUPABASE_URL || process.env.VIBEZ_OAUTH_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, ''),
+    key: process.env.VIBEZ_STAGING_SUPABASE_SECRET_KEY || process.env.VIBEZ_OAUTH_SUPABASE_SECRET_KEY || process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || ''
   };
 }
 
@@ -86,10 +86,12 @@ module.exports = async function handler(req, res) {
     );
     const session = x.ready() ? await x.loadSession(req) : null;
     const myRank = session ? ranked.findIndex(entry => entry.id === session.x_user_id) : -1;
+    const eligible = Boolean(session && unique.has(session.x_user_id));
     return res.status(200).json({
       ok: true,
       total: ranked.length,
       rows: ranked.slice(0, 300).map(({ username, referrals }) => ({ u: username, r: referrals })),
+      eligible,
       me: myRank < 0 ? null : { rank: myRank + 1, refs: ranked[myRank].referrals }
     });
   } catch (error) {
