@@ -631,6 +631,14 @@
   var consentControl = document.getElementById('tk-consent');
   if (consentControl) consentControl.addEventListener('change', function () {
     if (consentControl.checked) queueDraftSave();
+    else {
+      if (draftSaveTimer) clearTimeout(draftSaveTimer);
+      draftSaveTimer = null;
+      deleteServerDraft().catch(function () {
+        var status = document.getElementById('tk-submit-status');
+        if (status) status.textContent = 'We could not delete your saved draft just now. Please keep this box checked until deletion can be confirmed.';
+      });
+    }
   });
   loadTelegramWidget();
   render();
