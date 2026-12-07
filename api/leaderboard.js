@@ -41,6 +41,19 @@ module.exports = async function handler(req, res) {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ ok: false, error: 'Method not allowed.' });
   }
+  // Preview uses its isolated branch-scoped staging database. Production stays
+  // safely disabled until the referral migration is intentionally applied and
+  // VIBEZ_REFERRALS_ENABLED=true is set in the production environment.
+  const referralsEnabled = Boolean(process.env.VIBEZ_STAGING_SUPABASE_URL) ||
+    process.env.VIBEZ_REFERRALS_ENABLED === 'true';
+  if (!referralsEnabled) {
+    return res.status(503).json({
+      ok: false,
+      rows: [],
+      total: 0,
+      message: 'Leaderboard is temporarily unavailable.'
+    });
+  }
   try {
     const [entries, referrals] = await Promise.all([
       dbAll('airdrop_entries?select=x_user_id,x_username,created_at&x_follow_verified=eq.true&x_like_verified=eq.true&x_repost_verified=eq.true&order=created_at.asc'),
