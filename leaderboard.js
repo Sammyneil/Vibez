@@ -19,25 +19,28 @@ var slot=document.getElementById('leaderboard-slot');if(document.getElementById(
 var band=document.createElement('div');band.id='leaderboard';band.innerHTML='<div class="lb-wrap"><div class="eyebrow" style="color:#ffa45c">Community leaderboard</div><h2>Refer. Climb. Get rewarded.</h2><p>Earn a place on the VIBEZ leaderboard. The top 100 participants share a $2,000 airdrop, and the top 300 share 50,000,000 $VIBEZ. Referrals count only after the invited participant completes and submits all verified tasks.</p><a class="tk-btn primary" href="#tk-submit-btn">Complete the tasks ↑</a></div><div class="lb-panel" id="lb-me"><b>Your referral link</b><p class="lb-muted" id="lb-status">Checking your connected X account…</p><div class="lb-ref" id="lb-refbox"></div></div><div class="lb-board"><div class="lb-list-head" aria-label="Leaderboard columns"><span>Participants</span><span>$2,000 Rewards</span><span>5% Supply Rewards</span></div><div id="lb-rows"><p class="lb-muted" style="padding:18px">Loading leaderboard…</p></div></div><div class="lb-panel"><button id="lb-ladder-toggle" type="button"><span class="lb-ladder-icon" aria-hidden="true">✦</span><span>See full prize ladder</span><span class="lb-ladder-arrow" aria-hidden="true">↗</span></button><div class="lb-ladder" id="lb-ladder" hidden></div></div><p class="lb-muted">Rankings are based on verified referrals. Wallet addresses and email addresses are never displayed. Rewards are subject to eligibility review and final snapshot. $VIBEZ is a meme coin with no intrinsic value or expectation of financial return.</p>';
 slot.appendChild(band);
 function rewardUSD(rank){return rank<=100?'$'+USD[rank-1].toFixed(2):'—';}function rewardTOK(rank){return TOK[rank-1].toLocaleString('en-US')+' $VIBEZ';}
-function load(){fetch('/api/leaderboard',{credentials:'same-origin'}).then(function(r){if(!r.ok)throw Error();return r.json();}).then(function(d){var html='';(d.rows||[]).forEach(function(row,i){html+='<div class="lb-row"><div class="lb-person"><span class="lb-rank">'+(i+1)+'</span><div class="lb-user"><b>@'+safe(row.u)+'</b><small>'+row.r+' referrals</small></div></div><div class="lb-reward">'+rewardUSD(i+1)+'</div><div class="lb-reward lb-reward-token">'+rewardTOK(i+1)+'</div></div>';});document.getElementById('lb-rows').innerHTML=html||'<p style="padding:18px">No verified participants yet. Be the first to qualify.</p>';if(d.me)document.getElementById('lb-status').textContent='Your current rank: #'+d.me.rank+' · '+d.me.refs+' referrals.';}).catch(function(){document.getElementById('lb-rows').innerHTML='<p style="padding:18px">Leaderboard temporarily unavailable. Please refresh shortly.</p>';});}
+function load(){fetch('/api/leaderboard',{credentials:'same-origin'}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.message||'Leaderboard is temporarily unavailable.');return d;});}).then(function(d){var html='';(d.rows||[]).forEach(function(row,i){html+='<div class="lb-row"><div class="lb-person"><span class="lb-rank">'+(i+1)+'</span><div class="lb-user"><b>@'+safe(row.u)+'</b><small>'+row.r+' referrals</small></div></div><div class="lb-reward">'+rewardUSD(i+1)+'</div><div class="lb-reward lb-reward-token">'+rewardTOK(i+1)+'</div></div>';});document.getElementById('lb-rows').innerHTML=html||'<p style="padding:18px">The leaderboard is ready. Verified participants will appear here as they qualify.</p>';}).catch(function(){document.getElementById('lb-rows').innerHTML='<p style="padding:18px">We’re having trouble loading the leaderboard right now. Please try again in a moment.</p>';});}
 function safe(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function init(){
-Promise.all([
- fetch('/api/x-auth/status',{credentials:'same-origin'}).then(function(r){if(!r.ok)throw Error();return r.json();}),
- fetch('/api/leaderboard',{credentials:'same-origin'}).then(function(r){if(!r.ok)throw Error();return r.json();})
-]).then(function(results){
- var session=results[0],board=results[1],status=document.getElementById('lb-status'),box=document.getElementById('lb-refbox');
- if(!session.connected){status.textContent='Connect your X account and submit your verified airdrop entry to unlock a referral link.';return;}
- if(!board.me){status.textContent='Connected as @'+safe(session.username)+'. Complete and submit your verified airdrop entry to activate your referral link.';return;}
- var url=SITE+'/?ref='+encodeURIComponent(session.username);
- status.textContent='Active as @'+safe(session.username)+'. Your current rank: #'+board.me.rank+' · '+board.me.refs+' verified referrals.';
- var input=document.createElement('input');input.readOnly=true;input.value=url;input.setAttribute('aria-label','Your referral link');
- var copy=document.createElement('button');copy.textContent='Copy link';copy.onclick=function(){
-  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(function(){copy.textContent='Copied ✓';}).catch(function(){input.select();copy.textContent='Select link to copy';});}
-  else{input.select();copy.textContent='Select link to copy';}
- };
- var share=document.createElement('a');share.href='https://x.com/intent/tweet?text='+encodeURIComponent('I am climbing the $VIBEZ leaderboard ⚡ Join me: '+url);share.target='_blank';share.rel='noopener noreferrer';share.textContent='Share on X';share.className='tk-btn';box.append(input,copy,share);
-}).catch(function(){document.getElementById('lb-status').textContent='Could not check your X session or leaderboard eligibility. Refresh to retry.';});
+ var status=document.getElementById('lb-status'),box=document.getElementById('lb-refbox');
+ fetch('/api/x-auth/status',{credentials:'same-origin'}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'X status unavailable');return d;});}).then(function(session){
+  if(!session.connected){status.textContent='Connect your X account and submit your verified airdrop entry to unlock your referral link.';return;}
+  status.textContent='Connected as @'+safe(session.username)+'. Checking your entry eligibility…';
+  return fetch('/api/leaderboard',{credentials:'same-origin'}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.message||'Eligibility check unavailable');return d;});}).then(function(board){
+   if(!board.eligible){status.textContent='Connected as @'+safe(session.username)+'. Complete and submit your verified airdrop entry to activate your referral link.';return;}
+   var url=SITE+'/?ref='+encodeURIComponent(session.username);
+   if(board.me){status.textContent='Your referral link is active · Rank #'+board.me.rank+' · '+board.me.refs+' verified referrals.';}
+   else{status.textContent='Your referral link is active. Share it to start earning verified referrals.';}
+   var input=document.createElement('input');input.readOnly=true;input.value=url;input.setAttribute('aria-label','Your referral link');
+   var copy=document.createElement('button');copy.textContent='Copy link';copy.onclick=function(){
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(function(){copy.textContent='Copied ✓';}).catch(function(){input.select();copy.textContent='Select link to copy';});}
+    else{input.select();copy.textContent='Select link to copy';}
+   };
+   var share=document.createElement('a');share.href='https://x.com/intent/tweet?text='+encodeURIComponent('I am climbing the $VIBEZ leaderboard ⚡ Join me: '+url);share.target='_blank';share.rel='noopener noreferrer';share.textContent='Share on X';share.className='tk-btn';box.replaceChildren(input,copy,share);
+  }).catch(function(){
+   status.textContent='Connected as @'+safe(session.username)+'. We couldn’t check your leaderboard eligibility just now. Please try again shortly.';
+  });
+ }).catch(function(){status.textContent='We couldn’t check your X connection just now. Please refresh and try again.';});
 }
 var ladder=document.getElementById('lb-ladder');document.getElementById('lb-ladder-toggle').addEventListener('click',function(){ladder.hidden=!ladder.hidden;if(!ladder.dataset.ready){var h='<table><thead><tr><th>Rank</th><th>USD</th><th>$VIBEZ</th></tr></thead><tbody>';for(var i=1;i<=300;i++)h+='<tr><td>#'+i+'</td><td>'+(i<=100?'$'+USD[i-1].toFixed(2):'—')+'</td><td>'+TOK[i-1].toLocaleString('en-US')+'</td></tr>';ladder.innerHTML=h+'</tbody></table>';ladder.dataset.ready='1';}});
 init();load();setInterval(load,30000);
