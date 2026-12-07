@@ -181,7 +181,7 @@ module.exports = async function handler(req, res) {
       return res.status(401).json({ ok: false, error: 'Connect your X account and verify all X tasks before submitting.' });
     }
     // Reuse positive evidence while it is fresh; verifyTasks refreshes stale evidence.
-    xTasks = await xOAuth.verifyTasks(xSession);
+    xTasks = await xOAuth.verifyTasks(xSession, null, { forceRefresh: true });
     if (!xTasks.x || !xTasks.like || !xTasks.repost || !xTasks.like2 || !xTasks.repost2) {
       return res.status(400).json({ ok: false, error: 'X has not confirmed all required follow, like and retweet tasks for both Vibez posts.' });
     }
@@ -193,12 +193,12 @@ module.exports = async function handler(req, res) {
 
   // Keep the original reply-post ownership and parent-post verification.
   // Reuse fresh reply evidence too; stale or missing evidence is checked live.
-  const xReply = await xOAuth.verifyReply(xSession, commentUrl);
+  const xReply = await xOAuth.verifyReply(xSession, commentUrl, { forceRefresh: true });
   if (!xReply.ok) {
     return res.status(xReply.status).json({ ok: false, error: xReply.error });
   }
 
-  const xReply2 = await xOAuth.verifyReply(xSession, commentUrl2, { postId: xOAuth.SECOND_POST_ID });
+  const xReply2 = await xOAuth.verifyReply(xSession, commentUrl2, { postId: xOAuth.SECOND_POST_ID, forceRefresh: true });
   if (!xReply2.ok) {
     return res.status(xReply2.status).json({ ok: false, error: xReply2.error });
   }
