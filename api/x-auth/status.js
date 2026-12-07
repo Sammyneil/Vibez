@@ -22,7 +22,8 @@ module.exports = async function (req, res) {
       username: session.x_username,
       userId: session.x_user_id,
       verifiedTasks: cached.tasks,
-      commentUrl: cached.commentUrl
+      commentUrl: cached.commentUrl,
+      commentUrl2: cached.commentUrl2
     });
   } catch (error) {
     console.error('X OAuth session status failed:', error.message);
