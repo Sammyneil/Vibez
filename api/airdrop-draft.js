@@ -1,7 +1,7 @@
 'use strict';
 
 const xOAuth = require('../lib/x-oauth');
-const EMAIL_RE = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_DRAFT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 function validWallet(value) {
@@ -24,8 +24,8 @@ function parseCommentUrl(value, username) {
   if (!value) return true;
   try {
     const url = new URL(value);
-    const host = url.hostname.toLowerCase().replace(/^(www|mobile)\\./, '');
-    const match = url.pathname.match(/^\\/([A-Za-z0-9_]{1,15})\\/status\\/(\\d{5,25})(?:\\/.*)?$/);
+    const host = url.hostname.toLowerCase().replace(/^(www|mobile)\./, '');
+    const match = url.pathname.match(/^\/([A-Za-z0-9_]{1,15})\/status\/(\d{5,25})(?:\/.*)?$/);
     return (host === 'x.com' || host === 'twitter.com') && !!match && match[1].toLowerCase() === String(username || '').toLowerCase();
   } catch { return false; }
 }
@@ -88,7 +88,7 @@ module.exports = async function handler(req, res) {
       const rows = await draftDb(table + '?x_user_id=eq.' + encodeURIComponent(userId) + '&select=draft_ciphertext,updated_at,expires_at&limit=1');
       const row = Array.isArray(rows) ? rows[0] : null;
       if (!row || Date.parse(row.expires_at) <= Date.now()) {
-        if (row) await xOAuth.db(table + '?x_user_id=eq.' + encodeURIComponent(userId), { method: 'DELETE' });
+        if (row) await draftDb(table + '?x_user_id=eq.' + encodeURIComponent(userId), { method: 'DELETE' });
         return res.status(200).json({ ok: true, draft: null });
       }
       const draft = xOAuth.decrypt(row.draft_ciphertext);
@@ -106,7 +106,7 @@ module.exports = async function handler(req, res) {
     }
 
     if (req.method === 'DELETE') {
-      await xOAuth.db(table + '?x_user_id=eq.' + encodeURIComponent(userId), { method: 'DELETE' });
+      await draftDb(table + '?x_user_id=eq.' + encodeURIComponent(userId), { method: 'DELETE' });
       return res.status(200).json({ ok: true });
     }
 
