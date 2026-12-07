@@ -57,12 +57,15 @@ module.exports = async function handler(req, res) {
         unique.set(entry.x_user_id, entry);
       }
     }
+    // Only participants with at least one successfully verified referral qualify
+    // for the public leaderboard. Referral rows are created server-side only
+    // after the referred participant completes the verified entry flow.
     const ranked = Array.from(unique.values()).map(entry => ({
       id: entry.x_user_id,
       username: entry.x_username,
       referrals: counts[entry.x_user_id] || 0,
       joinedAt: entry.created_at || ''
-    }));
+    })).filter(entry => entry.referrals > 0);
     ranked.sort((a, b) =>
       b.referrals - a.referrals ||
       String(a.joinedAt).localeCompare(String(b.joinedAt)) ||
