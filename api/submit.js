@@ -91,6 +91,7 @@ module.exports = async function handler(req, res) {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const walletAddress = typeof body.walletAddress === 'string' ? body.walletAddress.trim() : '';
   const commentUrl = typeof body.commentUrl === 'string' ? body.commentUrl.trim() : '';
+  const commentUrl2 = typeof body.commentUrl2 === 'string' ? body.commentUrl2.trim() : '';
 
   if (!EMAIL_RE.test(email) || email.length > 254) {
     return res.status(400).json({ ok: false, error: 'Please provide a valid email address.' });
@@ -180,9 +181,9 @@ module.exports = async function handler(req, res) {
       return res.status(401).json({ ok: false, error: 'Connect your X account and verify all X tasks before submitting.' });
     }
     // Reuse positive evidence while it is fresh; verifyTasks refreshes stale evidence.
-    xTasks = await xOAuth.verifyTasks(xSession);
-    if (!xTasks.x || !xTasks.like || !xTasks.repost) {
-      return res.status(400).json({ ok: false, error: 'X has not confirmed all required follow, like and repost tasks.' });
+    xTasks = await xOAuth.verifyTasks(xSession, null, { forceRefresh: true });
+    if (!xTasks.x || !xTasks.like || !xTasks.repost || !xTasks.like2 || !xTasks.repost2) {
+      return res.status(400).json({ ok: false, error: 'X has not confirmed all required follow, like and retweet tasks for both Vibez posts.' });
     }
   } catch (error) {
     console.error('X task verification during submission failed:', error && error.message);
@@ -192,20 +193,29 @@ module.exports = async function handler(req, res) {
 
   // Keep the original reply-post ownership and parent-post verification.
   // Reuse fresh reply evidence too; stale or missing evidence is checked live.
-  const xReply = await xOAuth.verifyReply(xSession, commentUrl);
+  const xReply = await xOAuth.verifyReply(xSession, commentUrl, { forceRefresh: true });
   if (!xReply.ok) {
     return res.status(xReply.status).json({ ok: false, error: xReply.error });
+  }
+
+  const xReply2 = await xOAuth.verifyReply(xSession, commentUrl2, { postId: xOAuth.SECOND_POST_ID, forceRefresh: true });
+  if (!xReply2.ok) {
+    return res.status(xReply2.status).json({ ok: false, error: xReply2.error });
   }
 
   const record = {
     email,
     wallet_address: walletAddress,
     comment_url: commentUrl,
+    comment_url2: commentUrl2,
     x_user_id: xSession.x_user_id,
     x_username: xSession.x_username,
     x_follow_verified: true,
     x_like_verified: true,
     x_repost_verified: true,
+    x_like2_verified: true,
+    x_repost2_verified: true,
+    x_comment2_verified: true,
     consent_at: new Date().toISOString()
   };
 

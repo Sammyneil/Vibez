@@ -9,6 +9,11 @@
   var X_ACCOUNT = 'Vibez_coin';
   var POST_ID = '2125564862365364671';
   var POST_URL = 'https://x.com/' + X_ACCOUNT + '/status/' + POST_ID;
+  var SECOND_POST_ID = '2129992951275389336';
+  var SECOND_POST_URL = 'https://x.com/' + X_ACCOUNT + '/status/' + SECOND_POST_ID;
+  var SECOND_LIKE_URL = 'https://x.com/intent/like?tweet_id=' + SECOND_POST_ID;
+  var SECOND_RETWEET_URL = 'https://x.com/intent/retweet?tweet_id=' + SECOND_POST_ID;
+  var SECOND_REPLY_URL = 'https://x.com/intent/tweet?in_reply_to=' + SECOND_POST_ID;
   var X_LIKE_URL = 'https://x.com/intent/like?tweet_id=' + POST_ID;
   var X_RETWEET_URL = 'https://x.com/intent/retweet?tweet_id=' + POST_ID;
   var X_REPLY_URL = 'https://x.com/intent/tweet?in_reply_to=' + POST_ID;
@@ -16,7 +21,10 @@
     { id: 'x', type: 'xapi', apiTask: 'x', icon: 'fa-brands fa-x-twitter', title: 'Follow us on X', desc: 'Connect your X account. Vibez checks your follow through the X API.', links: [{ label: 'Open @' + X_ACCOUNT, url: 'https://x.com/' + X_ACCOUNT, icon: 'fa-brands fa-x-twitter' }] },
     { id: 'like', type: 'xapi', apiTask: 'like', icon: 'fa-solid fa-heart', title: 'Like the launch post', desc: 'Like the official Vibez launch post. We verify the like through the X API.', links: [{ label: 'Like', url: X_LIKE_URL, icon: 'fa-solid fa-heart' }] },
     { id: 'repost', type: 'xapi', apiTask: 'repost', icon: 'fa-solid fa-retweet', title: 'Repost the launch post', desc: 'Repost the official Vibez launch post. We verify the repost through the X API.', links: [{ label: 'Retweet', url: X_RETWEET_URL, icon: 'fa-solid fa-retweet' }] },
-    { id: 'comment', type: 'xlink', icon: 'fa-solid fa-comment', title: 'Comment', desc: 'Comment on our launch post, then paste the link to your comment.', postUrl: X_REPLY_URL, placeholder: 'https://x.com/yourname/status/…' },
+    { id: 'comment', type: 'xlink', icon: 'fa-solid fa-comment', title: 'Comment', desc: 'Comment on our launch post, then paste the link to your comment.', postUrl: X_REPLY_URL, placeholder: 'https://x.com/yourname/status/…', postId: POST_ID },
+    { id: 'like2', type: 'xapi', apiTask: 'like2', icon: 'fa-solid fa-heart', title: 'Like Our Airdrop Post', desc: 'Like the official Vibez airdrop post. We verify the like through the X API.', links: [{ label: 'Like', url: SECOND_LIKE_URL, icon: 'fa-solid fa-heart' }] },
+    { id: 'repost2', type: 'xapi', apiTask: 'repost2', icon: 'fa-solid fa-retweet', title: 'Retweet Our Airdrop Post', desc: 'Retweet the official Vibez airdrop post.', links: [{ label: 'Retweet', url: SECOND_RETWEET_URL, icon: 'fa-solid fa-retweet' }] },
+    { id: 'comment2', type: 'xlink', icon: 'fa-solid fa-comment', title: 'Comment On Our Airdrop Post', desc: 'Comment on the official Vibez airdrop post, then paste the link to your comment.', postUrl: SECOND_REPLY_URL, placeholder: 'https://x.com/yourname/status/…', postId: SECOND_POST_ID },
     { id: 'tg', type: 'telegram', icon: 'fa-brands fa-telegram', title: 'Join our Telegram', desc: 'Join the community channel. Membership is checked securely.', links: [{ label: 'Open Telegram', url: 'https://t.me/vibecoinonsoll', icon: 'fa-brands fa-telegram' }] },
     { id: 'email', type: 'email', icon: 'fa-solid fa-envelope', title: 'Drop your email', desc: 'Used for airdrop updates and announcements.', placeholder: 'you@example.com' },
     { id: 'wallet', type: 'address', icon: 'fa-solid fa-wallet', title: 'Submit your Solana address', desc: 'The public wallet address that will receive your share.', placeholder: 'Your Solana wallet address' }
@@ -47,7 +55,7 @@
       var age = Date.now() - Number(saved.savedAt || 0);
       if (saved.savedAt && (!Number.isFinite(age) || age > CONFIG.PROGRESS_TTL_MS || age < 0)) saved = {};
       var clean = { version: 3, savedAt: Date.now() };
-      ['x', 'like', 'repost'].forEach(function (id) {
+      ['x', 'like', 'repost', 'like2', 'repost2'].forEach(function (id) {
         var entry = saved[id] && typeof saved[id] === 'object' ? saved[id] : {};
         var opened = {};
         if (entry.opened && typeof entry.opened === 'object') {
@@ -107,14 +115,14 @@
 }
   function compareIds(a, b) { return a.length !== b.length ? (a.length < b.length ? -1 : 1) : (a === b ? 0 : (a < b ? -1 : 1)); }
   function bad(message) { return { ok: false, msg: message, value: '', user: '' }; }
-  function checkComment(raw) {
+  function checkComment(raw, expectedPostId) {
     var url;
     try { url = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw); } catch (e) { return bad('That is not a valid link. Paste the full link to your comment.'); }
     var host = url.hostname.toLowerCase().replace(/^(www|mobile)\./, '');
     if (host !== 'x.com' && host !== 'twitter.com') return bad('Please paste a link from x.com.');
     var match = url.pathname.match(/^\/([A-Za-z0-9_]{1,15})\/status\/(\d{5,25})(?:\/.*)?$/);
     if (!match) return bad('The link should look like x.com/yourname/status/123…');
-    if (match[2] === POST_ID) return bad('That is the link to our post. Paste the link to your own comment.');
+    if (match[2] === (expectedPostId || POST_ID)) return bad('That is the link to our post. Paste the link to your own comment.');
     if (match[1].toLowerCase() === X_ACCOUNT.toLowerCase()) return bad("That link is from our own account. Paste your comment's link.");
     return { ok: true, msg: 'Link format looks good. The server will verify that this is a direct reply to the official Vibez post when you submit.', value: 'https://x.com/' + match[1] + '/status/' + match[2], user: match[1] };
   }
@@ -123,7 +131,7 @@
     if (!value) return bad(task.type === 'email' ? 'Please enter your email address.' : task.type === 'address' ? 'Please enter your Solana address.' : 'Please paste the link to your comment.');
     if (task.type === 'email') return isEmail(value) ? { ok: true, msg: '', value: value } : bad('Please enter a valid email address.');
     if (task.type === 'address') return isSolAddress(value) ? { ok: true, msg: '', value: value } : bad("That doesn't look like a valid Solana address. Check it and try again.");
-    return checkComment(value);
+    return checkComment(value, task.postId);
   }
   function isDone(task) {
     var entry = state[task.id] || {};
@@ -254,7 +262,7 @@
     }).catch(function () { button.disabled = false; say(card, 'Something went wrong. Please try again.'); });
   }
   function clearXProgress() {
-    ['x', 'like', 'repost', 'comment'].forEach(function (id) { state[id] = {}; });
+    ['x', 'like', 'repost', 'comment', 'like2', 'repost2', 'comment2'].forEach(function (id) { state[id] = {}; });
     delete drafts.comment;
   }
   function checkXConnection() {
@@ -274,6 +282,9 @@
       });
       state.comment = connected && typeof data.commentUrl === 'string' && data.commentUrl
         ? { value: data.commentUrl, verified: true } : {};
+      state.comment2 = connected && typeof data.commentUrl2 === 'string' && data.commentUrl2
+        ? { value: data.commentUrl2, verified: true } : {};
+      ['like2', 'repost2'].forEach(function (id) { state[id] = connected && data.verifiedTasks && data.verifiedTasks[id] === true ? { verified: true } : {}; });
       render();
       if (xConnected) autoCheckXTasks();
     }).catch(function () {
@@ -357,7 +368,7 @@
 
     // Reconcile only tasks already shown as verified. This avoids spending X
     // API credits checking actions the participant has not completed.
-    var pendingIds = ['x', 'like', 'repost'].filter(function (id) {
+    var pendingIds = ['x', 'like', 'repost', 'like2', 'repost2'].filter(function (id) {
       return !!(state[id] && state[id].verified === true);
     });
     xLastAutoCheckAt = now;
@@ -411,7 +422,7 @@
     fetch('/api/x-auth/verify-reply', {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ commentUrl: parsed.value })
+      body: JSON.stringify({ commentUrl: parsed.value, postId: task.postId || POST_ID })
     }).then(function (response) {
       return response.text().then(function (raw) {
         var data;
@@ -451,7 +462,7 @@
     var consent = document.getElementById('tk-consent');
     if (state.submitted) return;
     if (!TASKS.every(isDone)) {
-      status.textContent = 'Please complete all seven tasks first.';
+      status.textContent = 'Please complete all ' + TASKS.length + ' tasks first.';
       return;
     }
     if (!consent || !consent.checked) {
@@ -475,6 +486,7 @@
         email: email,
         walletAddress: walletAddress,
         commentUrl: commentUrl,
+        commentUrl2: (state.comment2 || {}).value || '',
         consent: true,
         telegramAuth: telegramAuth,
         referralCode: (function () { try { return localStorage.getItem('vibez_ref') || ''; } catch (e) { return ''; } })()
