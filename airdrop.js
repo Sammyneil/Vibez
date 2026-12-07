@@ -36,6 +36,87 @@
   var xAutoCheckInFlight = false;
   var xLastAutoCheckAt = 0;
   var X_AUTO_CHECK_INTERVAL_MS = 15 * 60 * 1000;
+  var draftSaveTimer = null;
+  var draftLoadedForUser = '';
+
+  function draftValues() {
+    return {
+      email: (drafts.email !== undefined ? drafts.email : ((state.email || {}).value || '')).trim(),
+      walletAddress: (drafts.wallet !== undefined ? drafts.wallet : ((state.wallet || {}).value || '')).trim()
+    };
+  }
+
+  function saveDraftNow() {
+    if (!xConnected || !xUserId) return Promise.resolve();
+    var consent = document.getElementById('tk-consent');
+    if (!consent || !consent.checked) return Promise.resolve();
+    var values = draftValues();
+    if (!values.email && !values.walletAddress) return Promise.resolve();
+    return fetch('/api/airdrop-draft', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ consent: true, email: values.email, walletAddress: values.walletAddress })
+    }).then(function (response) {
+      return response.json().then(function (data) {
+        if (!response.ok || !data.ok) throw new Error(data.error || 'Draft could not be saved.');
+        return data;
+      });
+    });
+  }
+
+  function queueDraftSave() {
+    if (draftSaveTimer) clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(function () {
+      draftSaveTimer = null;
+      saveDraftNow().catch(function (error) {
+        var status = document.getElementById('tk-submit-status');
+        if (status) status.textContent = error.message || 'Your draft could not be saved. Keep this page open until it saves.';
+      });
+    }, 700);
+  }
+
+  function loadServerDraft(userId) {
+    if (!userId || draftLoadedForUser === userId) return;
+    draftLoadedForUser = userId;
+    fetch('/api/airdrop-draft', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (response) {
+        return response.json().then(function (data) {
+          if (!response.ok || !data.ok) throw new Error(data.error || 'Draft could not be restored.');
+          if (!data.draft || xUserId !== userId) return;
+          var draft = data.draft;
+          if (typeof draft.email === 'string' && draft.email) {
+            state.email = { value: draft.email, saved: true };
+            drafts.email = draft.email;
+          }
+          if (typeof draft.walletAddress === 'string' && draft.walletAddress) {
+            state.wallet = { value: draft.walletAddress, saved: true };
+            drafts.wallet = draft.walletAddress;
+          }
+          var consent = document.getElementById('tk-consent');
+          if (consent) consent.checked = true;
+          render();
+          var status = document.getElementById('tk-submit-status');
+          if (status && (draft.email || draft.walletAddress)) status.textContent = 'Your saved draft has been restored. Review your details before submitting.';
+        });
+      })
+      .catch(function () {
+        // A missing or temporarily unavailable draft must not block the airdrop form.
+      });
+  }
+
+  function deleteServerDraft() {
+    return fetch('/api/airdrop-draft', {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' }
+    }).then(function (response) {
+      return response.json().then(function (data) {
+        if (!response.ok || !data.ok) throw new Error(data.error || 'Draft cleanup failed.');
+        return data;
+      });
+    });
+  }
 
   function load() {
     var saved = {};
@@ -275,7 +356,7 @@
       state.comment = connected && typeof data.commentUrl === 'string' && data.commentUrl
         ? { value: data.commentUrl, verified: true } : {};
       render();
-      if (xConnected) autoCheckXTasks();
+      if (xConnected) { loadServerDraft(xUserId); autoCheckXTasks(); }
     }).catch(function () {
       // A transient status/storage failure is not proof that the OAuth session
       // was disconnected. Keep the last known participant state intact.
@@ -441,6 +522,7 @@
     delete editing[id];
     delete drafts[id];
     save(); render();
+    if (id === 'email' || id === 'wallet') queueDraftSave();
     var fresh = listEl.querySelector('.tk-task[data-id="' + id + '"]');
     if (fresh) say(fresh, task.type === 'xlink' ? 'Saved. Comment by @' + result.user + '.' : 'Saved. You can update it any time.', true);
   }
@@ -484,6 +566,7 @@
         if (!response.ok || !data.ok) throw new Error(data.error || 'Submission failed. Please try again.');
         state = { submitted: true };
         drafts = {};
+        deleteServerDraft().catch(function () {});
         editing = {};
         telegramAuth = null;
         save();
@@ -532,6 +615,21 @@
     }
   });
   document.getElementById('tk-submit-btn').addEventListener('click', submitEntry);
+  listEl.addEventListener('input', function (event) {
+    var input = event.target;
+    if (!input.classList || !input.classList.contains('tk-input')) return;
+    var card = input.closest('.tk-task');
+    if (!card) return;
+    var id = card.getAttribute('data-id');
+    if (id === 'email' || id === 'wallet') {
+      drafts[id] = input.value;
+      queueDraftSave();
+    }
+  });
+  var consentControl = document.getElementById('tk-consent');
+  if (consentControl) consentControl.addEventListener('change', function () {
+    if (consentControl.checked) queueDraftSave();
+  });
   loadTelegramWidget();
   render();
   checkXConnection();
