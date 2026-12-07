@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 
 process.env.SUPABASE_URL = 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
+process.env.VIBEZ_REFERRALS_ENABLED = 'true';
 delete process.env.X_OAUTH_CLIENT_ID;
 delete process.env.X_OAUTH_CLIENT_SECRET;
 delete process.env.X_OAUTH_SESSION_SECRET;
