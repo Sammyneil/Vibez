@@ -107,8 +107,10 @@ module.exports = async function handler(req, res) {
   if (!telegramToken || !isValidTelegramLogin(body.telegramAuth, telegramToken)) {
     return res.status(401).json({ ok: false, error: 'Please complete Telegram verification again before submitting.' });
   }
-  const supabaseUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
-  const secretKey = process.env.SUPABASE_SECRET_KEY || '';
+  // Participant entries, rate limits and referrals use isolated preview storage when configured.
+  // X OAuth session/cache storage remains on its separate VIBEZ_OAUTH_* configuration.
+  const supabaseUrl = (process.env.VIBEZ_STAGING_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
+  const secretKey = process.env.VIBEZ_STAGING_SUPABASE_SECRET_KEY || process.env.SUPABASE_SECRET_KEY || '';
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   const apiKey = secretKey || serviceRoleKey;
   const rateLimitSecret = process.env.RATE_LIMIT_SECRET || apiKey;
@@ -133,7 +135,7 @@ module.exports = async function handler(req, res) {
       headers: {
         apikey: apiKey,
         // New sb_secret_* API keys are not JWTs and must not be sent as Bearer tokens.
-        ...(secretKey ? {} : { Authorization: 'Bearer ' + apiKey }),
+        ...(apiKey.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + apiKey }),
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
@@ -208,24 +210,134 @@ module.exports = async function handler(req, res) {
   };
 
   try {
-    const response = await fetch(
-      supabaseUrl + '/rest/v1/airdrop_entries?on_conflict=wallet_address',
-      {
-        method: 'POST',
-        headers: {
-          apikey: apiKey,
-          ...(secretKey ? {} : { Authorization: 'Bearer ' + apiKey }),
-          'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates,return=representation'
-        },
-        body: JSON.stringify(record)
-      }
-    );
-    if (!response.ok) {
-      console.error('Airdrop storage request failed with status:', response.status);
-      return res.status(502).json({ ok: false, error: 'We could not save your entry. Please try again later.' });
+    const identityHeaders = {
+      apikey: apiKey,
+      ...(apiKey.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + apiKey })
+    };
+    const [walletCheck, xUserCheck] = await Promise.all([
+      fetch(supabaseUrl + '/rest/v1/airdrop_entries?select=x_user_id,wallet_address&wallet_address=eq.' + encodeURIComponent(walletAddress) + '&limit=1', { headers: identityHeaders }),
+      fetch(supabaseUrl + '/rest/v1/airdrop_entries?select=x_user_id,wallet_address&x_user_id=eq.' + encodeURIComponent(xSession.x_user_id) + '&limit=1', { headers: identityHeaders })
+    ]);
+    if (!walletCheck.ok || !xUserCheck.ok) {
+      console.error('Participant identity preflight failed:', walletCheck.status, xUserCheck.status);
+      return res.status(503).json({ ok: false, error: 'We could not safely check your existing entry. Please try again.' });
     }
-    return res.status(200).json({ ok: true, submittedAt: record.consent_at });
+    const [walletRows, xUserRows] = await Promise.all([walletCheck.json(), xUserCheck.json()]);
+    const walletEntry = Array.isArray(walletRows) ? walletRows[0] : null;
+    const xEntry = Array.isArray(xUserRows) ? xUserRows[0] : null;
+    if ((walletEntry && walletEntry.x_user_id !== xSession.x_user_id) ||
+        (xEntry && xEntry.wallet_address !== walletAddress)) {
+      return res.status(409).json({ ok: false, error: 'This wallet or X account is already linked to a different entry.' });
+    }
+  } catch (identityError) {
+    console.error('Participant identity preflight failed:', identityError && identityError.message);
+    return res.status(503).json({ ok: false, error: 'We could not safely check your existing entry. Please try again.' });
+  }
+
+  try {
+    const insertResponse = await fetch(supabaseUrl + '/rest/v1/airdrop_entries', {
+      method: 'POST',
+      headers: {
+        apikey: apiKey,
+        ...(apiKey.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + apiKey }),
+        'Content-Type': 'application/json',
+        Prefer: 'return=representation'
+      },
+      body: JSON.stringify(record)
+    });
+
+    if (!insertResponse.ok) {
+      // Resolve a duplicate only when both the wallet and OAuth X identity
+      // already belong to the same participant. Never upsert across identities.
+      if (insertResponse.status !== 409) {
+        console.error('Airdrop storage request failed with status:', insertResponse.status);
+        return res.status(502).json({ ok: false, error: 'We could not save your entry. Please try again later.' });
+      }
+      const existingResponse = await fetch(
+        supabaseUrl + '/rest/v1/airdrop_entries?select=id,x_user_id,wallet_address&or=(wallet_address.eq.' +
+          encodeURIComponent(walletAddress) + ',x_user_id.eq.' + encodeURIComponent(xSession.x_user_id) + ')',
+        {
+          headers: {
+            apikey: apiKey,
+            ...(apiKey.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + apiKey })
+          }
+        }
+      );
+      if (!existingResponse.ok) {
+        console.error('Could not resolve duplicate participant entry:', existingResponse.status);
+        return res.status(503).json({ ok: false, error: 'We could not safely check your existing entry. Please try again.' });
+      }
+      const existingRows = await existingResponse.json();
+      const existing = Array.isArray(existingRows) ? existingRows : [];
+      const sameEntry = existing.find(row =>
+        row.x_user_id === xSession.x_user_id && row.wallet_address === walletAddress
+      );
+      const identityConflict = existing.some(row =>
+        row.x_user_id !== xSession.x_user_id || row.wallet_address !== walletAddress
+      );
+      if (!sameEntry || identityConflict) {
+        return res.status(409).json({ ok: false, error: 'This wallet or X account is already linked to a different entry.' });
+      }
+      const updateResponse = await fetch(
+        supabaseUrl + '/rest/v1/airdrop_entries?id=eq.' + encodeURIComponent(sameEntry.id) +
+          '&x_user_id=eq.' + encodeURIComponent(xSession.x_user_id) +
+          '&wallet_address=eq.' + encodeURIComponent(walletAddress),
+        {
+          method: 'PATCH',
+          headers: {
+            apikey: apiKey,
+            ...(apiKey.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + apiKey }),
+            'Content-Type': 'application/json',
+            Prefer: 'return=representation'
+          },
+          body: JSON.stringify(record)
+        }
+      );
+      if (!updateResponse.ok) {
+        console.error('Existing participant update failed:', updateResponse.status);
+        return res.status(502).json({ ok: false, error: 'We could not update your existing entry. Please try again later.' });
+      }
+      const updatedRows = await updateResponse.json();
+      if (!Array.isArray(updatedRows) || !updatedRows.length) {
+        return res.status(409).json({ ok: false, error: 'Your participant entry changed during submission. Please retry.' });
+      }
+    }
+
+    // Referral attribution is bound to the authenticated X identity and the
+    // already-persisted, server-verified participant entry. First referral wins.
+    const referralCode = typeof body.referralCode === 'string' && /^[A-Za-z0-9_]{1,15}$/.test(body.referralCode)
+      ? body.referralCode : '';
+    let referralCredited = false;
+    // The preview branch is enabled by its branch-scoped staging database.
+    // Production must explicitly opt in only after its referral migration is applied.
+    const referralsEnabled = Boolean(process.env.VIBEZ_STAGING_SUPABASE_URL) ||
+      process.env.VIBEZ_REFERRALS_ENABLED === 'true';
+    if (referralCode && referralsEnabled) {
+      try {
+        const referralResponse = await fetch(supabaseUrl + '/rest/v1/rpc/vibez_register_referral', {
+          method: 'POST',
+          headers: {
+            apikey: apiKey,
+            ...(apiKey.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + apiKey }),
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            p_referred_x_user_id: xSession.x_user_id,
+            p_referrer_username: referralCode
+          })
+        });
+        if (!referralResponse.ok) {
+          console.error('Referral attribution failed with status:', referralResponse.status);
+          return res.status(503).json({ ok: false, error: 'Your entry was saved, but referral attribution is temporarily unavailable. Please submit again to retry safely.' });
+        } else {
+          referralCredited = (await referralResponse.json()) === true;
+        }
+      } catch (referralError) {
+        console.error('Referral attribution request failed:', referralError && referralError.message);
+        return res.status(503).json({ ok: false, error: 'Your entry was saved, but referral attribution is temporarily unavailable. Please submit again to retry safely.' });
+      }
+    }
+    return res.status(200).json({ ok: true, submittedAt: record.consent_at, referralCredited, referralPending: !!referralCode && !referralCredited });
   } catch (error) {
     console.error('Airdrop storage request failed:', error && error.message);
     return res.status(502).json({ ok: false, error: 'We could not reach participant storage. Please try again later.' });
