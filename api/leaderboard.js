@@ -78,7 +78,7 @@ module.exports = async function handler(req, res) {
       username: entry.x_username,
       referrals: counts[entry.x_user_id] || 0,
       joinedAt: entry.created_at || ''
-    })).filter(entry => entry.referrals > 0);
+    }));
     ranked.sort((a, b) =>
       b.referrals - a.referrals ||
       String(a.joinedAt).localeCompare(String(b.joinedAt)) ||
