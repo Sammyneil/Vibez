@@ -16,7 +16,7 @@ module.exports = async function handler(req, res) {
   const key = secretKey || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   if (!supabaseUrl || !key) return res.status(503).json({ error: 'usage_unavailable' });
   try {
-    const response = await fetch(supabaseUrl + '/rest/v1/vibez_x_verifier_state?select=spent_usd,lists,comments,done&singleton=eq.true', {
+    const response = await fetch(supabaseUrl + '/rest/v1/vibez_x_verifier_state?select=spent_usd,budget_spent_usd,lists,comments,done&singleton=eq.true', {
       headers: { apikey: key, ...(secretKey ? {} : { Authorization: 'Bearer ' + key }) }
     });
     if (!response.ok) throw new Error('state lookup failed');
@@ -33,10 +33,13 @@ module.exports = async function handler(req, res) {
       } : null;
     });
     const spent = Number(current.spent_usd || 0);
+    const budgetSpent = Number(current.budget_spent_usd || 0);
+    const budget = Number(process.env.VIBEZ_X_BUDGET_USD || 1.2);
     return res.status(200).json({
       spentUSD: Number(spent.toFixed(3)),
-      budgetUSD: 7,
-      remainingUSD: Number((7 - spent).toFixed(3)),
+      budgetSpentUSD: Number(budgetSpent.toFixed(3)),
+      budgetUSD: Number(budget.toFixed(3)),
+      remainingUSD: Number(Math.max(0, budget - budgetSpent).toFixed(3)),
       lists,
       commentsCached: Object.keys(current.comments || {}).length,
       verifiedChecks: Object.keys(current.done || {}).length
